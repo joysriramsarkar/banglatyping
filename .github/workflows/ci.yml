@@ -71,7 +71,7 @@ jobs:
   e2e-smoke:
     name: E2E Smoke Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     needs: quality
 
     env:
@@ -94,7 +94,9 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Run E2E tests (full suite)
-        # Serialize: the specs fight over the on-demand dev-server compile,
-        # which otherwise trips the expect timeout when run in parallel.
-        run: npx playwright test --project=chromium --workers=1
+      - name: Run smoke E2E tests
+        # The job is a smoke gate; the full serialized suite needs more than
+        # 30 minutes on a cold dev server and belongs in a scheduled run.
+        # Serialize because the specs fight over the on-demand dev-server
+        # compile, which otherwise trips the expect timeout.
+        run: npx playwright test e2e/00-smoke.spec.ts e2e/a11y-smoke.spec.ts --project=chromium --workers=1

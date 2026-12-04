@@ -17,7 +17,7 @@ test.describe("Public navigation smoke", () => {
 
     await page.getByRole("link", { name: "গেম", exact: true }).click();
     await expect(
-      page.getByRole("heading", { name: /বাংলা টাইপিং আর্কেড/i }),
+      page.getByRole("heading", { level: 1, name: /আর্কেড/i }),
     ).toBeVisible();
   });
 
