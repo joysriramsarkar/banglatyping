@@ -21,21 +21,21 @@ export const saveProgressSchema = z.object({
   userId: z.string().optional(),
   lessonId: z.unknown().optional().nullable(),
   wpm: z
-    .number({ invalid_type_error: 'গতি (wpm) সংখ্যায় হতে হবে' })
+    .number({ error: 'গতি (wpm) সংখ্যায় হতে হবে' })
     .finite('গতি (wpm) সসীম সংখ্যা হতে হবে')
     .min(0, 'গতি (wpm) ০–৩০০ এর মধ্যে হতে হবে')
     .max(300, 'গতি (wpm) ০–৩০০ এর মধ্যে হতে হবে'),
   accuracy: z
-    .number({ invalid_type_error: 'নির্ভুলতা সংখ্যায় হতে হবে' })
+    .number({ error: 'নির্ভুলতা সংখ্যায় হতে হবে' })
     .finite('নির্ভুলতা সসীম সংখ্যা হতে হবে')
     .min(0, 'নির্ভুলতা ০–১০০ এর মধ্যে হতে হবে')
     .max(100, 'নির্ভুলতা ০–১০০ এর মধ্যে হতে হবে'),
   errors: z
-    .number({ invalid_type_error: 'ভুলের সংখ্যা সংখ্যায় হতে হবে' })
+    .number({ error: 'ভুলের সংখ্যা সংখ্যায় হতে হবে' })
     .int('ভুলের সংখ্যা পূর্ণসংখ্যা হতে হবে')
     .min(0, 'ভুলের সংখ্যা ০ বা তার বেশি হতে হবে'),
   timeElapsed: z
-    .number({ invalid_type_error: 'সময় সংখ্যায় (মিলিসেকেন্ড) হতে হবে' })
+    .number({ error: 'সময় সংখ্যায় (মিলিসেকেন্ড) হতে হবে' })
     .int('সময় পূর্ণসংখ্যা (মিলিসেকেন্ড) হতে হবে')
     .positive('সময় ০-এর বেশি হতে হবে')
     .max(28800000, 'সময় সর্বোচ্চ ৮ ঘণ্টা হতে পারে'),
