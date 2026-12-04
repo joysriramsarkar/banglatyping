@@ -86,7 +86,7 @@ describe('Database Client Security Boundaries', () => {
           persistSession: false,
           autoRefreshToken: false,
         },
-      })
+      }),
     );
 
     // Verify it used the anon key, not the privileged service key
@@ -133,11 +133,12 @@ describe('Database Client Security Boundaries', () => {
     // anon singleton cannot carry the caller's token, so RLS would silently
     // run as `auth.uid() IS NULL`. The privilege boundary is enforced by
     // throwing instead.
-    const originalWindow = global.window;
-    const originalNodeEnv = process.env.NODE_ENV;
-    // @ts-expect-error -- deliberately simulating a server runtime
-    delete global.window;
-    process.env.NODE_ENV = 'production';
+    //
+    // jsdom always exposes `window` and its descriptor is non-configurable, so
+    // deleting it is a no-op. Emulate a Next.js server the way the framework
+    // actually signals one: NEXT_RUNTIME.
+    const originalNextRuntime = process.env.NEXT_RUNTIME;
+    process.env.NEXT_RUNTIME = 'nodejs';
     try {
       resetSupabaseClientsForTesting();
       expect(() => getSupabase()).toThrow(/createRequestClient/);
@@ -148,9 +149,11 @@ describe('Database Client Security Boundaries', () => {
       expect(() => getSupabase()).not.toThrow();
     } finally {
       delete (globalThis as Record<string, unknown>).__BTP_ALLOW_SERVER_ANON_CLIENT__;
-      // @ts-expect-error -- restoring jsdom window
-      global.window = originalWindow;
-      process.env.NODE_ENV = originalNodeEnv;
+      if (originalNextRuntime === undefined) {
+        delete process.env.NEXT_RUNTIME;
+      } else {
+        process.env.NEXT_RUNTIME = originalNextRuntime;
+      }
       resetSupabaseClientsForTesting();
     }
   });

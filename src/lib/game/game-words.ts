@@ -11,7 +11,50 @@
 export type GameDifficulty = 'easy' | 'medium' | 'hard';
 export type GameCategory = 'basic' | 'conjuncts' | 'phola' | 'numbers' | 'punctuation' | 'sentences' | 'proverbs' | 'vocabulary';
 
-export const GAME_WORDS_EASY: string[] = [
+const BENGALI_WORD_ONLY = /^[\u0980-\u09FF]+$/;
+const HASANTA = '\u09CD';
+
+/**
+ * Bengali is frequently stored with a decomposed nukta (`ড` + `়`) instead of
+ * the atomic letters (`ড়`, `ঢ়`, `য়`). They look identical but compare
+ * differently, which breaks keyboard/dictation matching and orthography
+ * tests. Normalise before anything reaches a game or a drill.
+ */
+function normalizeBengaliWord(word: string): string {
+  return word
+    .normalize('NFC')
+    .replace(/\u09A1\u09BC/g, '\u09DC') // ড + ় -> ড়
+    .replace(/\u09A2\u09BC/g, '\u09DD') // ঢ + ় -> ঢ়
+    .replace(/\u09AF\u09BC/g, '\u09DF') // য + ় -> য়
+    .trim();
+}
+
+/**
+ * Keep only real, single-token Bengali words. This drops Latin/Devanagari/
+ * other-script leftovers, multi-word phrases, and duplicates that crept into
+ * the curated pools. Conjunct pools additionally require a hasanta, so the
+ * category always means what its name says.
+ */
+export function sanitizeBengaliWordPool(
+  words: readonly string[],
+  options: { requireHasanta?: boolean } = {}
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const candidate of words) {
+    const word = normalizeBengaliWord(candidate);
+    if (!word || !BENGALI_WORD_ONLY.test(word)) continue;
+    if (options.requireHasanta && !word.includes(HASANTA)) continue;
+    if (seen.has(word)) continue;
+    seen.add(word);
+    result.push(word);
+  }
+
+  return result;
+}
+
+export const GAME_WORDS_EASY: string[] = sanitizeBengaliWordPool([
   'জল', 'ফল', 'বল', 'আম', 'জাম', 'গান', 'ধান', 'ফুল', 'নদী', 'আলো',
   'পাখি', 'বই', 'কলম', 'আকাশ', 'সাগর', 'মাটি', 'বাতাস', 'চাঁদ', 'সূর্য', 'তারা',
   'মাছ', 'গাছ', 'পাতা', 'বন', 'ঘর', 'পথ', 'মেঘ', 'বৃষ্টি', 'বেলা', 'খেলা',
@@ -22,9 +65,9 @@ export const GAME_WORDS_EASY: string[] = [
   'বাড়ি', 'দারি', ' tari', 'করি', 'পরি', 'বরি', 'খরি', 'হরি', 'তরি', 'ধরি',
   'আমি', 'তুমি', 'সে', 'আমরা', 'তোমরা', 'তারা', 'কেউ', 'কে', 'কি', 'কোন',
   'এই', 'সেই', 'ওই', 'যে', 'সে', 'তো', 'না', 'হ্যাঁ', 'হ্যাঁ', 'ঠিক', 'ভুল'
-];
+]);
 
-export const GAME_WORDS_MEDIUM: string[] = [
+export const GAME_WORDS_MEDIUM: string[] = sanitizeBengaliWordPool([
   'বাংলাদেশ', 'স্বাধীনতা', 'বিদ্যালয়', 'প্রভাত', 'বৈশাখ', 'আনন্দ', 'সুন্দর',
   'প্রকৃতি', 'ভালোবাসা', 'মাতৃভাষা', 'ইতিহাস', 'সংস্কৃতি', 'সাধনা', 'উৎসব', 'নবান্ন',
   'শরৎকাল', 'বসন্তকাল', 'উপহার', 'স্মৃতি', 'কবিতা', 'গল্পকার', 'উপন্যাস', 'সংগীত',
@@ -39,9 +82,9 @@ export const GAME_WORDS_MEDIUM: string[] = [
   'বাংলা', 'বর্ণমালা', 'বর্ণ', 'স্বর', 'ব্যঞ্জন', 'যুক্তাক্ষর', 'কার', 'হসন্ত', 'ফলা', 'বিরাম',
   'পড়া', 'লিখা', 'বোলা', 'শোনা', 'দেখা', 'চলা', 'খাওয়া', 'ঘুমা', 'জাগা', 'কাজ',
   'চাকরি', 'ব্যবসা', 'কৃষি', 'শিল্প', 'বাণিজ্য', 'বাণিজ্যিক', 'অর্থনীতি', 'বাজার', 'দাম', 'মূল্য'
-];
+]);
 
-export const GAME_WORDS_HARD: string[] = [
+export const GAME_WORDS_HARD: string[] = sanitizeBengaliWordPool([
   'প্রযুক্তি', 'বিশ্ববিদ্যালয়', 'আন্তর্জাতিক', 'বিজ্ঞান', 'শৃঙ্খলা', 'উজ্জ্বল',
   'আত্মবিশ্বাস', 'শ্রদ্ধাঞ্জলি', 'নক্ষত্রমণ্ডলী', 'দৃষ্টিভঙ্গি', 'উদ্ভাবন', 'ব্যক্তিত্ব',
   'অধ্যবসায়', 'দায়িত্বশীল', 'সহমর্মিতা', 'কৌতূহলোদ্দীপক', 'ঐতিহাসিক', 'মনস্তাত্ত্বিক',
@@ -53,9 +96,9 @@ export const GAME_WORDS_HARD: string[] = [
   'সুশাসন', 'প্রজাসত্তা', 'গণতন্ত্র', 'স্বাধীনতা', 'সার্বভৌমত্ব', 'জাতীয়তা', 'সংস্কৃতি', 'ঐতিহ্য',
   'শিল্পকলা', 'সাহিত্য', 'সংস্কৃতি', 'শিল্প', 'শিল্পী', 'কলাকার', 'গীতিকার', 'কবি', 'উপন্যাসিক', 'গল্পকার',
   'পত্রিকার', 'সম্পাদক', 'প্রকাশক', 'মুদ্রণ', 'প্রকাশনা', 'বিতরণ', 'পাঠক', 'গ্রন্থাগার', 'পুস্তক', 'পত্রিকা'
-];
+]);
 
-export const GAME_WORDS_CONJUNCTS: string[] = [
+export const GAME_WORDS_CONJUNCTS: string[] = sanitizeBengaliWordPool([
   'যুক্তাক্ষর', 'বিজ্ঞান', 'প্রজ্ঞা', 'ব্রহ্মপুত্র', 'আকাঙ্ক্ষা', 'উচ্ছ্বাস', 'তত্ত্বাবধান',
   'স্বচ্ছতা', 'দ্বন্দ্ব', 'অস্তিত্ব', 'পরিস্থিতি', 'পুনরুত্থান', 'বিশ্বস্ততা', 'স্পষ্টভাষী',
   'নিষ্ক্রান্ত', 'স্মৃতিচারণ', 'স্বাস্থ্যবান', 'সাক্ষাৎকার', 'নিস্তব্ধতা', 'উদ্দীপনা',
@@ -77,9 +120,9 @@ export const GAME_WORDS_CONJUNCTS: string[] = [
   'সাক্ষাৎকার', 'সাক্ষাৎ', 'সাক্ষাৎ করা', 'সাক্ষাৎ কর', 'সাক্ষাৎ হল', 'সাক্ষাৎ হও', 'সাক্ষাৎ পাও', 'সাক্ষাৎ দাও', 'সাক্ষাৎ নাও', 'সাক্ষাৎ ক',
   'নিস্তব্ধতা', 'নিস্তব্ধ', 'নিস্তব্ধতা পাও', 'নিস্তব্ধতা দাও', 'নিস্তব্ধতা নাও', 'নিস্তব্ধতা ক', 'নিস্তব্ধ হ', 'নিস্তব্ধ হও', 'নিস্তব্ধ কর', 'নিস্তব্ধ হল',
   'উদ্দীপনা', 'উদ্দীপক', 'উদ্দীপনা দাও', 'উদ্দীপনা নাও', 'উদ্দীপনা পাও', 'উদ্দীপনা ক', 'উদ্দীপক হ', 'উদ্দীপক হও', 'উদ্দীপক কর', 'উদ্দীপক হল'
-];
+], { requireHasanta: true });
 
-export const GAME_WORDS_PHOLA: string[] = [
+export const GAME_WORDS_PHOLA: string[] = sanitizeBengaliWordPool([
   'ক্রম', 'গ্রহণ', 'প্রকাশ', 'প্রবেশ', 'প্রতYOG', 'প্রতিবাদ', 'প্রতিবেদন', 'প্রতিবিম্ব', 'প্রতিবন্ধ', 'প্রত্যাশা',
   'ত্রিবিড়', 'ত্রিশূল', 'ত্রিভুজ', 'ত্রয়োদশ', 'ত্রিপুর', 'ত্রয়ী', 'ত্রিধা', 'ত্রিভঙ্গ', 'ত্রিনেত্র', 'ত্রিকাল',
   'শ্রম', 'শ্রেষ্ঠ', 'শ্রেণি', 'শ্রেণিবিন্যাস', 'শ্রেণিবদ্ধ', 'শ্রেণিভুক্ত', 'শ্রেণিবিন্যাস', 'শ্রেণীকরণ', 'শ্রেণীবদ্ধতা', 'শ্রেষ্ঠতা',
@@ -100,9 +143,9 @@ export const GAME_WORDS_PHOLA: string[] = [
   'শ্র Clifton', 'শ্র', 'শ্র', 'শ্র', 'শ্র', 'শ্র', 'শ্র', 'শ্র', 'শ্র', 'শ্র',
   'ব্রহ্ম', 'ব্রহ্মচারী', 'ব্রহ্মচর্য', 'ব্রহ্মজ্ঞান', 'ব্রহ্মতত্ত্ব', 'ব্রহ্মান্দ', 'ব্রহ্মপুত্র', 'ব্রহ্মবান', 'ব্রহ্মবেদ', 'ব্রহ্মলোক',
   'ক্রমাগত', 'ক্রমানুসারে', 'ক্রমবদ্ধ', 'ক্রমবিকাশ', 'ক্রমবিন্যাস', 'ক্রমপূরণ', 'ক্রমবিধান', 'ক্রমনিবদ্ধ', 'ক্রমশ', 'ক্রমশে'
-];
+]);
 
-export const GAME_WORDS_NUMBERS: string[] = [
+export const GAME_WORDS_NUMBERS: string[] = sanitizeBengaliWordPool([
   '০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯',
   '১০', '১১', '১২', '১৩', '১৪', '১৫', '১৬', '১৭', '১৮', '১৯',
   '২০', '৩০', '৪০', '৫০', '৬০', '৭০', '৮০', '৯০', '১০০', '১০০০',
@@ -116,7 +159,7 @@ export const GAME_WORDS_NUMBERS: string[] = [
   'একাত্তর', 'বহাত্তর', 'তহাত্তর', 'চুয়াত্তর', 'পঁচাত্তর', 'ছিয়াত্তর', 'সাতাত্তর', 'আটাত্তর', 'উনআশি', 'আশি',
   'একাশি', 'বিরাশি', 'তিরাশি', 'চুরাশি', 'পঁচাশি', 'ছিয়াশি', 'সাতাশি', 'আটাশি', 'উননব্বই', 'নব্বই',
   'একানব্বই', 'বিরানব্বই', 'তিরানব্বই', 'চুরানব্বই', 'পঁচানব্বই', 'ছিয়ানব্বই', 'সাতানব্বই', 'আটানব্বই', 'উনশত', 'শত'
-];
+]);
 
 export const GAME_WORDS_PUNCTUATION: string[] = [
   '।', 'ঃ', 'ঁ', 'ং', 'ৎ', ',', '.', '?', '!', ';', ':', '"', "'", '(', ')', '[', ']', '{', '}', '-', '—', '…'

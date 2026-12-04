@@ -73,7 +73,23 @@ function getDefaultPracticeStats(): PracticeStats {
   };
 }
 
+function getDefaultDailyChallenge(): DailyChallenge {
+  const today = new Date().toISOString().split('T')[0];
+  return {
+    id: `challenge-${today}`,
+    date: today,
+    mode: 'words',
+    difficulty: 'easy',
+    category: 'basic',
+    duration: 60,
+    targetText: '',
+    completed: false,
+    reward: 600,
+  };
+}
+
 function getTodayChallenge(): DailyChallenge {
+  if (typeof window === 'undefined') return getDefaultDailyChallenge();
   const today = new Date().toISOString().split('T')[0];
   const stored = localStorage.getItem(DAILY_CHALLENGES_KEY);
   const challenges: DailyChallenge[] = stored ? JSON.parse(stored) : [];
@@ -153,9 +169,10 @@ function savePracticeStats(stats: PracticeStats) {
 
 export default function PracticeHub({ onBackToHub }: { onBackToHub?: () => void }) {
   const [activeMode, setActiveMode] = useState<PracticeMode>('daily');
-  const [dailyChallenge, setDailyChallenge] = useState<DailyChallenge>(getTodayChallenge);
-  const [stats, setStats] = useState<PracticeStats>(getPracticeStats);
+  const [dailyChallenge, setDailyChallenge] = useState<DailyChallenge>(getDefaultDailyChallenge);
+  const [stats, setStats] = useState<PracticeStats>(getDefaultPracticeStats);
   const [soundOn, setSoundOn] = useState(true);
+  const [completedDates, setCompletedDates] = useState<Set<string>>(() => new Set());
   
   // Daily challenge state
   const [dailyInput, setDailyInput] = useState('');
@@ -192,9 +209,22 @@ export default function PracticeHub({ onBackToHub }: { onBackToHub?: () => void 
 
   useEffect(() => {
     setSoundOn(gameAudio.isEnabled());
-    setStats(getPracticeStats());
-    setDailyChallenge(getTodayChallenge);
-    setWeakChars(stats.weakCharacters);
+
+    const loadedStats = getPracticeStats();
+    const loadedChallenge = getTodayChallenge();
+    setStats(loadedStats);
+    setDailyChallenge(loadedChallenge);
+    setDailyTimeLeft(loadedChallenge.duration);
+    setDailyFinished(loadedChallenge.completed);
+    setWeakChars(loadedStats.weakCharacters);
+
+    try {
+      const stored = localStorage.getItem(DAILY_CHALLENGES_KEY);
+      const challenges: DailyChallenge[] = stored ? JSON.parse(stored) : [];
+      setCompletedDates(new Set(challenges.filter(c => c.completed).map(c => c.date)));
+    } catch {
+      setCompletedDates(new Set());
+    }
   }, []);
 
   const toggleSound = () => {
@@ -258,6 +288,11 @@ export default function PracticeHub({ onBackToHub }: { onBackToHub?: () => void 
       challenges[idx] = updatedChallenge;
       localStorage.setItem(DAILY_CHALLENGES_KEY, JSON.stringify(challenges.slice(-30)));
     }
+    setCompletedDates((prev) => {
+      const next = new Set(prev);
+      next.add(updatedChallenge.date);
+      return next;
+    });
     
     // Update stats
     const newStats = { ...stats, totalChallengesCompleted: stats.totalChallengesCompleted + 1, totalPracticeTime: stats.totalPracticeTime + dailyChallenge.duration };
@@ -703,9 +738,7 @@ export default function PracticeHub({ onBackToHub }: { onBackToHub?: () => void 
                   const date = new Date();
                   date.setDate(date.getDate() - (27 - i));
                   const dateStr = date.toISOString().split('T')[0];
-                  const stored = localStorage.getItem(DAILY_CHALLENGES_KEY);
-                  const challenges: DailyChallenge[] = stored ? JSON.parse(stored) : [];
-                  const completed = challenges.some(c => c.date === dateStr && c.completed);
+                  const completed = completedDates.has(dateStr);
                   const isToday = dateStr === new Date().toISOString().split('T')[0];
                   
                   return (

@@ -64,10 +64,14 @@ function buildAnonClient(accessToken?: string | null): SupabaseClient<Database> 
 // jobs (e.g. scheduled cleanup) opt into an explicit anon-context client.
 export function getSupabase(): SupabaseClient<Database> {
   const allowServerAnon = Boolean(
-    (globalThis as { __BTP_ALLOW_SERVER_ANON_CLIENT__?: boolean })
-      .__BTP_ALLOW_SERVER_ANON_CLIENT__
+    (globalThis as { __BTP_ALLOW_SERVER_ANON_CLIENT__?: boolean }).__BTP_ALLOW_SERVER_ANON_CLIENT__,
   );
-  if (typeof window === 'undefined' && !allowServerAnon) {
+  // `window` is the primary signal, but some server/test runtimes expose a
+  // window-like global. Next.js sets NEXT_RUNTIME in every real server
+  // runtime (nodejs/edge), so checking it too keeps this boundary reliable.
+  const nextRuntime = typeof process !== 'undefined' ? process.env.NEXT_RUNTIME : undefined;
+  const isServerRuntime = typeof window === 'undefined' || Boolean(nextRuntime);
+  if (isServerRuntime && !allowServerAnon) {
     throw new Error(
       'getSupabase() must not be called during a server request: its cached ' +
         'anon client carries no user token, so RLS cannot identify the caller. ' +
