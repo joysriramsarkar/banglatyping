@@ -4,7 +4,7 @@ import Link from 'next/link';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://typing.onuron.org';
 
 export const metadata: Metadata = {
-  title: 'বাংলা সংখ্যা টাইপিং — ১ থেকে ০ সংখ্যা ও গাণিতিক চিহ্ন | বাংলা টাইপিং মাস্টার',
+  title: 'বাংলা সংখ্যা টাইপিং — ১ থেকে ০ সংখ্যা ও গাণিতিক চিহ্ন',
   description:
     'বাংলা সংখ্যা (১, ২, ৩, ৪, ৫, ৬, ৭, ৮, ৯, ০) এবং গাণিতিক চিহ্নের সঠিক কীবোর্ড নিয়ম, আঙুলের অবস্থান ও সরকারি পরীক্ষার সংখ্যা টাইপিং প্রস্তুতি।',
   alternates: {

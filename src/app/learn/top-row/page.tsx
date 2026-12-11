@@ -4,7 +4,7 @@ import Link from 'next/link';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://typing.onuron.org';
 
 export const metadata: Metadata = {
-  title: 'বাংলা টাইপিং টপ রো — উপরের সারির কী ও আঙুলের অবস্থান | বাংলা টাইপিং মাস্টার',
+  title: 'বাংলা টাইপিং টপ রো — উপরের সারির কী ও আঙুলের অবস্থান',
   description:
     'বাংলা টাইপিংয়ের উপরের সারি বা Top Row (Q, W, E, R, T, Y, U, I, O, P)-এর প্রতিটি অক্ষরের সঠিক আঙুলের অবস্থান, কী-ম্যাপিং ও অনুশীলনের নির্দেশিকা।',
   alternates: {

@@ -4,7 +4,7 @@ import Link from 'next/link';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://typing.onuron.org';
 
 export const metadata: Metadata = {
-  title: 'বাংলা কীবোর্ড — অভ্র, বিজয় ও বাংলা টাইপিং লেআউট পরিচিতি | বাংলা টাইপিং মাস্টার',
+  title: 'বাংলা কীবোর্ড — অভ্র, বিজয় ও বাংলা টাইপিং লেআউট পরিচিতি',
   description:
     'অভ্র (Avro Phonetic), বিজয় (Bijoy Classic/Bayanno), ও অন্যান্য বাংলা কীবোর্ড লেআউটের নিয়ম, কী-ম্যাপিং এবং ডাউনলোড ও ব্যবহারের পূর্ণাঙ্গ নির্দেশিকা।',
   alternates: {

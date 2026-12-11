@@ -11,7 +11,16 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
-    ignores: ['.next/**', 'node_modules/**', 'db/**'],
+    ignores: [
+      '.next/**',
+      'node_modules/**',
+      '.open-next/**', // OpenNext/Cloudflare generated worker (multi-MB bundle)
+      '.wrangler/**', // Wrangler local state
+      'coverage/**',
+      'playwright-report/**',
+      'test-results/**',
+      'db/**',
+    ],
   },
   {
     rules: {

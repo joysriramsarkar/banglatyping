@@ -35,10 +35,13 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://typing.onuron.org';
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'বাংলা টাইপিং মাস্টার - সেরা অনলাইন বাংলা টাইপিং টেস্ট ও প্র্যাকটিস | Bangla Typing Test & Master',
-    template: '%s | বাংলা টাইপিং মাস্টার (Bangla Typing Master)',
+    // Short enough to survive Google's ~600px SERP title truncation while
+    // keeping both the Bengali brand and the high-intent English query.
+    default: 'বাংলা টাইপিং মাস্টার — Bangla Typing Test & Practice',
+    template: '%s | বাংলা টাইপিং মাস্টার',
   },
-  description: 'সম্পূর্ণ বিনামূল্যে অনলাইনে বাংলা টাইপিং শিখুন ও স্পিড টেস্ট দিন। Avro, Bijoy ও BanglaWord লেআউটে ১৩ স্তরের পূর্ণাঙ্গ কোর্স, যুক্তাক্ষর প্র্যাকটিস, স্পিড টেস্ট (WPM/GPM), ভুল সংশোধন হাব এবং সরকারি চাকরির পরীক্ষার ভেরিফায়েড সার্টিফিকেট পান।',
+  // SERP descriptions are cut around 155–160 chars; lead with the value and CTA.
+  description: 'বিনামূল্যে বাংলা টাইপিং শিখুন ও স্পিড টেস্ট দিন। Avro, Bijoy, BanglaWord লেআউটে ৬১ পাঠ, WPM/GPM ফলাফল ও ভেরিফায়েড সার্টিফিকেট।',
   keywords: [
     'বাংলা টাইপিং',
     'বাংলা টাইপিং টেস্ট',

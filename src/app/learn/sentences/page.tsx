@@ -4,7 +4,7 @@ import Link from 'next/link';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://typing.onuron.org';
 
 export const metadata: Metadata = {
-  title: 'বাংলা বাক্য ও অনুচ্ছেদ টাইপিং — সাবলীল গতি ও রিদম অর্জন | বাংলা টাইপিং মাস্টার',
+  title: 'বাংলা বাক্য ও অনুচ্ছেদ টাইপিং — সাবলীল গতি ও রিদম অর্জন',
   description:
     'পৃথক শব্দের পর পূর্ণাঙ্গ বাংলা বাক্য ও অনুচ্ছেদ টাইপিংয়ের ছন্দ, স্পেসবারের সঠিক ব্যবহার, বিরামচিহ্নের সময়জ্ঞান ও উচ্চগতি অর্জনের নির্দেশিকা।',
   alternates: {
