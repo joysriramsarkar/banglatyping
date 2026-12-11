@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Logo } from "@/components/logo";
@@ -15,11 +16,14 @@ import {
   PlayCircle,
   LayoutDashboard,
   LogOut,
+  Menu,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { toBengaliNumber } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { HomeStructuredData } from "@/components/seo/HomeStructuredData";
 
 const features = [
   {
@@ -60,8 +64,19 @@ const stats = [
   { value: "বিনামূল্যে", label: "সার্টিফিকেট ও প্র্যাকটিস" },
 ];
 
+const publicNavLinks = [
+  { href: "/bangla-typing-test", label: "টাইপিং টেস্ট" },
+  { href: "/bangla-typing-practice", label: "অনুশীলন" },
+  { href: "/learn", label: "শিখুন" },
+  { href: "/bangla-typing-course", label: "কোর্স" },
+  { href: "/bangla-keyboard", label: "কীবোর্ড" },
+  { href: "/bangla-typing-for-jobs", label: "চাকরির প্রস্তুতি" },
+  { href: "/game", label: "গেম" },
+];
+
 export default function Home() {
   const { user, loading, signOut } = useAuth();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const displayName =
     user?.user_metadata?.display_name ||
     user?.email?.split("@")[0] ||
@@ -69,6 +84,7 @@ export default function Home() {
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
+      <HomeStructuredData />
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-md">
         <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6">
@@ -100,6 +116,17 @@ export default function Home() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              aria-label={mobileNavOpen ? "মেনু বন্ধ করুন" : "মেনু খুলুন"}
+              aria-expanded={mobileNavOpen}
+              aria-controls="mobile-primary-nav"
+              onClick={() => setMobileNavOpen((open) => !open)}
+            >
+              {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
             {loading ? (
               <div className="flex items-center gap-2">
                 <div className="h-8 w-20 bg-muted/60 animate-pulse rounded-md" />
@@ -113,7 +140,7 @@ export default function Home() {
                 >
                   <Avatar className="h-8 w-8 border border-border group-hover:border-primary transition-colors">
                     <AvatarImage
-                      src={user.user_metadata?.avatar_url || "https://picsum.photos/100"}
+                      src={user.user_metadata?.avatar_url}
                       alt={displayName}
                     />
                     <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
@@ -155,13 +182,35 @@ export default function Home() {
             )}
           </div>
         </div>
+
+        {mobileNavOpen && (
+          <nav
+            id="mobile-primary-nav"
+            aria-label="মোবাইল প্রধান নেভিগেশন"
+            className="md:hidden border-t bg-background px-4 py-3"
+          >
+            <ul className="grid grid-cols-2 gap-1">
+              {publicNavLinks.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    onClick={() => setMobileNavOpen(false)}
+                    className="block rounded-md px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-primary/10 hover:text-primary"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </header>
 
       <main id="main-content" className="flex-1">
         {/* Hero */}
         <section className="container mx-auto px-4 py-16 sm:py-24 text-center" aria-labelledby="hero-heading">
           <div className="mx-auto max-w-3xl space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-semibold shadow-xs" aria-hidden="true">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-semibold shadow-xs">
               <Sparkles className="h-4 w-4" aria-hidden="true" /> ধাপে ধাপে বাংলা টাইপিং শেখা, অনুশীলন ও স্পিড টেস্ট
             </div>
 
@@ -182,7 +231,7 @@ export default function Home() {
                 className="w-full sm:w-auto bg-primary text-primary-foreground font-bold gap-2 text-base px-8 shadow-md hover:shadow-lg"
                 asChild
               >
-                <Link href={user ? "/dashboard" : "/dashboard/lessons"}>
+                <Link href={user ? "/dashboard" : "/bangla-typing-course"}>
                   <PlayCircle className="h-5 w-5" aria-hidden="true" />
                   {user ? "অনুশীলন ড্যাশবোর্ডে যান" : "বিনামূল্যে টাইপিং শিখুন"}
                 </Link>
@@ -193,7 +242,7 @@ export default function Home() {
                 className="w-full sm:w-auto font-semibold text-base"
                 asChild
               >
-                <Link href="/dashboard/test">
+                <Link href="/bangla-typing-test">
                   <Timer className="h-5 w-5 mr-1" aria-hidden="true" /> ১ মিনিটে টাইপিং টেস্ট দিন
                 </Link>
               </Button>
@@ -510,7 +559,7 @@ export default function Home() {
               <Logo />
               <span>— বাংলা টাইপিং শেখা, অনুশীলন ও স্পিড টেস্ট প্ল্যাটফর্ম</span>
             </div>
-            <div>
+            <div suppressHydrationWarning>
               © {toBengaliNumber(new Date().getFullYear())} অনূরণ (onuron.org)। সর্বস্বত্ব সংরক্ষিত।
             </div>
           </div>

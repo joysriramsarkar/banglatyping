@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { getAllCurriculumLessons } from '@/lib/curriculum/curriculum-data';
+import { SPECIALIZED_TESTS } from '@/lib/curriculum/specialized-tests';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://typing.onuron.org';
 
@@ -48,10 +49,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry(`${siteUrl}/learn/words`, 'monthly', 0.74),
     entry(`${siteUrl}/learn/sentences`, 'monthly', 0.73),
     entry(`${siteUrl}/learn/punctuation`, 'monthly', 0.72),
-    // App/utility routes (non-personalised)
+    // Exam & utility routes (non-personalised)
     entry(`${siteUrl}/game`, 'monthly', 0.6),
+    entry(`${siteUrl}/practice-hub`, 'weekly', 0.64),
+    entry(`${siteUrl}/race`, 'monthly', 0.58),
+    entry(`${siteUrl}/practice/dictation`, 'monthly', 0.57),
+    entry(`${siteUrl}/layouts`, 'monthly', 0.56),
+    entry(`${siteUrl}/pricing`, 'monthly', 0.55),
     entry(`${siteUrl}/about`, 'yearly', 0.5),
   ];
+
+  // Job-oriented exam pages (SSG, public, high-intent).
+  const examRoutes: MetadataRoute.Sitemap = SPECIALIZED_TESTS.map((test) =>
+    entry(`${siteUrl}/tests/${test.id}`, 'monthly', 0.68),
+  );
 
   // P3 — 61 individual curriculum lesson SEO pages.
   // Priority staggers 0.70 → 0.66 across entries so no two lesson URLs
@@ -63,5 +74,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7 - (index % 5) * 0.01,
   }));
 
-  return [...staticRoutes, ...lessonRoutes];
+  return [...staticRoutes, ...examRoutes, ...lessonRoutes];
 }

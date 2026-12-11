@@ -10,6 +10,14 @@ export const metadata: Metadata = {
   alternates: {
     canonical: `${siteUrl}/bangla-typing-speed-test`,
   },
+  openGraph: {
+    title: 'বাংলা টাইপিং স্পিড টেস্ট — WPM, GPM ও Accuracy',
+    description: 'বাংলা টাইপিংয়ের গতি ও নির্ভুলতা পরিমাপ করুন — WPM, GPM এবং বিস্তারিত ফলাফল।',
+    url: `${siteUrl}/bangla-typing-speed-test`,
+    type: 'website',
+    locale: 'bn_BD',
+    siteName: 'বাংলা টাইপিং মাস্টার',
+  },
 };
 
 export default function BanglaTypingSpeedTestPage() {

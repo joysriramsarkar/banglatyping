@@ -1,13 +1,22 @@
 // Lesson service - fetch lessons from database
-import { supabase } from './db';
+import { createPublicServerClient } from './db';
 import type { Lesson, LessonDrill } from './db';
+
+/**
+ * Public catalogue reads run on the server, where the browser-only
+ * `supabase` proxy is deliberately blocked. Use a token-free anon client
+ * instead so RLS still applies with `auth.uid() IS NULL`.
+ */
+function db() {
+  return createPublicServerClient();
+}
 
 /**
  * Get all lessons from database
  */
 export async function getAllLessons(): Promise<Lesson[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('lessons')
       .select('*')
       .order('sort_order', { ascending: true });
@@ -29,7 +38,7 @@ export async function getAllLessons(): Promise<Lesson[]> {
  */
 export async function getLessonWithDrills(lessonId: string): Promise<(Lesson & { drills?: LessonDrill[] }) | null> {
   try {
-    const { data: lesson, error: lessonError } = await supabase
+    const { data: lesson, error: lessonError } = await db()
       .from('lessons')
       .select('*')
       .eq('id', lessonId)
@@ -40,7 +49,7 @@ export async function getLessonWithDrills(lessonId: string): Promise<(Lesson & {
       return null;
     }
 
-    const { data: drills, error: drillsError } = await supabase
+    const { data: drills, error: drillsError } = await db()
       .from('lesson_drills')
       .select('*')
       .eq('lesson_id', lessonId)
@@ -67,7 +76,7 @@ export async function getLessonsByLevel(
   level: 'Beginner' | 'Intermediate' | 'Advanced'
 ): Promise<Lesson[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('lessons')
       .select('*')
       .eq('level', level)
@@ -90,7 +99,7 @@ export async function getLessonsByLevel(
  */
 export async function getLessonsByCategory(category: string): Promise<Lesson[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('lessons')
       .select('*')
       .eq('category', category)
@@ -113,7 +122,7 @@ export async function getLessonsByCategory(category: string): Promise<Lesson[]> 
  */
 export async function getWordDrills(): Promise<Lesson[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('lessons')
       .select('*')
       .eq('is_word_drill', true)
@@ -136,7 +145,7 @@ export async function getWordDrills(): Promise<Lesson[]> {
  */
 export async function getParagraphLessons(): Promise<Lesson[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('lessons')
       .select('*')
       .eq('is_paragraph', true)
@@ -159,7 +168,7 @@ export async function getParagraphLessons(): Promise<Lesson[]> {
  */
 export async function getLessonsByRow(row: 'home-row' | 'top-row' | 'bottom-row'): Promise<Lesson[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('lessons')
       .select('*')
       .eq('category', row)
@@ -201,7 +210,7 @@ export async function searchLessons(query: string): Promise<Lesson[]> {
   try {
     const q = sanitizeLessonSearchQuery(query);
     if (!q) return [];
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('lessons')
       .select('*')
       .or(`title.ilike.%${q}%,description.ilike.%${q}%`)
@@ -224,7 +233,7 @@ export async function searchLessons(query: string): Promise<Lesson[]> {
  */
 export async function getLessonDrills(lessonId: string): Promise<LessonDrill[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('lesson_drills')
       .select('*')
       .eq('lesson_id', lessonId)

@@ -14,44 +14,27 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: 'bn',
     dir: 'ltr',
     categories: ['education', 'productivity'],
+    // Only reference assets that actually ship. Missing PNG/screenshot files
+    // used to produce 404s during PWA install. Both SVGs exist in the repo
+    // (`src/app/icon.svg` → /icon.svg and `public/logo.svg` → /logo.svg).
     icons: [
       {
-        src: '/favicon.ico',
+        src: '/icon.svg',
         sizes: 'any',
-        type: 'image/x-icon',
+        type: 'image/svg+xml',
+        purpose: 'any',
       },
       {
         src: '/logo.svg',
         sizes: 'any',
         type: 'image/svg+xml',
+        purpose: 'any',
       },
       {
-        src: '/icons/icon-192.png',
-        sizes: '192x192',
-        type: 'image/png',
-      },
-      {
-        src: '/icons/icon-512.png',
-        sizes: '512x512',
-        type: 'image/png',
-      },
-      {
-        src: '/icons/maskable-512.png',
-        sizes: '512x512',
-        type: 'image/png',
+        src: '/icon.svg',
+        sizes: 'any',
+        type: 'image/svg+xml',
         purpose: 'maskable',
-      },
-    ],
-    screenshots: [
-      {
-        src: '/screenshots/typing-test.png',
-        sizes: '1280x720',
-        type: 'image/png',
-      },
-      {
-        src: '/screenshots/lessons-mobile.png',
-        sizes: '390x844',
-        type: 'image/png',
       },
     ],
   };

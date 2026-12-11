@@ -30,25 +30,45 @@ export function resetSupabaseClientsForTesting() {
  * forwarded as `Authorization: Bearer <token>` so PostgREST derives
  * `auth.uid()` and enforces Row Level Security for this caller only.
  */
+/**
+ * Public Supabase configuration is injected at BUILD time (NEXT_PUBLIC_*).
+ * A misconfigured deploy (e.g. a Cloudflare Worker built without the real env
+ * vars) must never take down the whole site: an uncaught throw here used to
+ * crash every page with "Application error: a client-side exception".
+ * The placeholder client below keeps the UI renderable; all auth/data calls
+ * simply fail gracefully until the deployment env is fixed.
+ */
+const PLACEHOLDER_SUPABASE_URL = 'https://placeholder.supabase.co';
+const PLACEHOLDER_SUPABASE_KEY = 'placeholder-anon-key-not-a-real-credential';
+
+/** True only when real public Supabase credentials were present at build time. */
+export function isSupabaseConfigured(): boolean {
+  return Boolean(getSupabaseUrl() && getSupabaseAnonKey());
+}
+
 function buildAnonClient(accessToken?: string | null): SupabaseClient<Database> {
-  const url = getSupabaseUrl();
-  const key = getSupabaseAnonKey();
-  if (!url || !key) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(
-        'Supabase credentials are not configured (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY).',
-      );
-    }
-    console.warn('⚠️ Supabase credentials not fully configured');
+  const configuredUrl = getSupabaseUrl();
+  const configuredKey = getSupabaseAnonKey();
+  const missing = !configuredUrl || !configuredKey;
+
+  if (missing && process.env.NODE_ENV !== 'production') {
+    console.warn(
+      '⚠️ Supabase credentials not fully configured — auth/data features are disabled.',
+    );
   }
-  return createClient<Database>(url, key, {
-    ...(accessToken ? { global: { headers: { Authorization: `Bearer ${accessToken}` } } } : {}),
-    auth: {
-      // Managed explicitly by the app; do not persist to localStorage.
-      persistSession: false,
-      autoRefreshToken: false,
+
+  return createClient<Database>(
+    configuredUrl || PLACEHOLDER_SUPABASE_URL,
+    configuredKey || PLACEHOLDER_SUPABASE_KEY,
+    {
+      ...(accessToken ? { global: { headers: { Authorization: `Bearer ${accessToken}` } } } : {}),
+      auth: {
+        // Managed explicitly by the app; do not persist to localStorage.
+        persistSession: false,
+        autoRefreshToken: false,
+      },
     },
-  });
+  );
 }
 
 // Client for authentication and basic public queries.
@@ -128,6 +148,15 @@ export function createRequestClient(accessToken?: string | null): SupabaseClient
     return getSupabase();
   }
   return buildAnonClient(accessToken);
+}
+
+/**
+ * Anonymous, request-scoped client for genuinely public server-side reads
+ * (e.g. the published lesson catalogue). It carries NO user token, so RLS
+ * still evaluates with `auth.uid() IS NULL`. Never attach a caller token here.
+ */
+export function createPublicServerClient(): SupabaseClient<Database> {
+  return buildAnonClient();
 }
 
 // Type definitions

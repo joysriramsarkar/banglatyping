@@ -46,6 +46,7 @@
 | [📊 Metrics contract (docs/METRICS.md)](docs/METRICS.md) | GPM/WPM/accuracy formulas: the single source of truth used by every screen |
 | [🗄️ ডাটাবেস সেটআপ গাইড (docs/DATABASE_SETUP.md)](docs/DATABASE_SETUP.md) | Supabase স্কিমা, RLS পলিসি ও মাইগ্রেশন নির্দেশিকা |
 | [📘 ইমপ্লিমেন্টেশন গাইড (docs/IMPLEMENTATION_GUIDE.md)](docs/IMPLEMENTATION_GUIDE.md) | কম্পোনেন্ট ডাটা ফেচিং, হুক্স ও প্রগ্রেস সেভিং উদাহরণ |
+| [🚀 Deployment environment (docs/DEPLOYMENT_ENV.md)](docs/DEPLOYMENT_ENV.md) | Cloudflare Worker-এ build-time env, Vercel preview SSO ও প্রোডাকশন যাচাই |
 
 ---
 

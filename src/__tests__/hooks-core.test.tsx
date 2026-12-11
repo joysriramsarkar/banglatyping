@@ -35,6 +35,7 @@ jest.mock('next/navigation', () => ({
 
 // Mock supabase auth
 jest.mock('../lib/db', () => ({
+  isSupabaseConfigured: () => true,
   supabase: {
     auth: {
       getSession: jest.fn().mockResolvedValue({

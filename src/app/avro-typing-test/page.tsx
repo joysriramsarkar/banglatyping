@@ -10,6 +10,14 @@ export const metadata: Metadata = {
   alternates: {
     canonical: `${siteUrl}/avro-typing-test`,
   },
+  openGraph: {
+    title: 'অভ্র টাইপিং টেস্ট — Avro বাংলা টাইপিং প্র্যাকটিস',
+    description: 'অভ্র ফোনেটিক লেআউটে বাংলা টাইপিং টেস্ট ও অনুশীলন করুন।',
+    url: `${siteUrl}/avro-typing-test`,
+    type: 'website',
+    locale: 'bn_BD',
+    siteName: 'বাংলা টাইপিং মাস্টার',
+  },
 };
 
 const avroKeys = [

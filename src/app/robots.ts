@@ -14,7 +14,8 @@ export default function robots(): MetadataRoute.Robots {
           '/dashboard/profile',
           '/login',
           '/signup',
-          '/verify',
+          // /verify/[id] is a public certificate-verification surface and
+          // must stay crawlable so employers can validate a certificate.
         ],
       },
     ],

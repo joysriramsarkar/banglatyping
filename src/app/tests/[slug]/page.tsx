@@ -10,6 +10,30 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getSpecializedTest, SPECIALIZED_TESTS } from "@/lib/curriculum/specialized-tests";
+import type { Metadata } from "next";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://typing.onuron.org";
+
+export async function generateMetadata({ params }: TestPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const test = getSpecializedTest(slug);
+  if (!test) return { title: "পরীক্ষা পাওয়া যায়নি" };
+
+  const title = `${test.titleBn} — বাংলা টাইপিং পরীক্ষা`;
+  return {
+    title,
+    description: `${test.descriptionBn} ${test.titleEn} — লক্ষ্য ${test.targetWpm} WPM। বিনামূল্যে অনুশীলন ও যাচাইযোগ্য সার্টিফিকেট।`,
+    alternates: { canonical: `${siteUrl}/tests/${slug}` },
+    openGraph: {
+      title,
+      description: test.descriptionBn,
+      url: `${siteUrl}/tests/${slug}`,
+      type: "website",
+      locale: "bn_BD",
+      siteName: "বাংলা টাইপিং মাস্টার",
+    },
+  };
+}
 
 interface TestPageProps {
   params: Promise<{ slug: string }>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
-import { supabase } from '@/lib/db';
+import { isSupabaseConfigured, supabase } from '@/lib/db';
 import { useRouter } from 'next/navigation';
 
 interface AuthUser {
@@ -28,13 +28,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const router = useRouter();
 
     useEffect(() => {
-        const getSession = async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            setUser(session?.user as AuthUser | null);
+        // A deploy without real NEXT_PUBLIC_SUPABASE_* env vars must still
+        // render the public site. Skip auth wiring entirely in that case.
+        if (!isSupabaseConfigured()) {
             setLoading(false);
+            return;
+        }
+
+        let active = true;
+        const getSession = async () => {
+            try {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (!active) return;
+                setUser(session?.user as AuthUser | null);
+            } catch (error) {
+                console.error('Failed to restore session:', error);
+            } finally {
+                if (active) setLoading(false);
+            }
         };
 
-        getSession();
+        void getSession();
 
         const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
             setUser(session?.user as AuthUser | null);
@@ -42,12 +56,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         });
 
         return () => {
+            active = false;
             authListener?.subscription.unsubscribe();
         };
     }, []);
 
     const signOut = async () => {
-        await supabase.auth.signOut();
+        if (isSupabaseConfigured()) {
+            try {
+                await supabase.auth.signOut();
+            } catch (error) {
+                console.error('Sign out failed:', error);
+            }
+        }
         setUser(null);
         router.push('/login');
     };

@@ -14,11 +14,13 @@
     "enabled": true
   },
   // NOTE: Never put secrets (e.g. SUPABASE_SERVICE_KEY) in vars.
-  // Public, non-secret build-time values only. Secrets must be set via
-  // `wrangler secret put <NAME>` or the Cloudflare dashboard.
+  // NEXT_PUBLIC_* values are inlined into the client bundle at BUILD time,
+  // so they must be present in .env.production (or the CI build env) BEFORE
+  // `npm run build:worker`. Runtime `vars` here are NOT a substitute: fake
+  // placeholder Supabase credentials used to crash the entire client app.
+  // Server-only secrets belong in `wrangler secret put <NAME>`.
   "vars": {
-    "NEXT_PUBLIC_SUPABASE_URL": "https://example.supabase.co",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "example-anon-key-placeholder",
-    "NEXT_PUBLIC_SITE_URL": "https://typing.onuron.org"
+    "NEXT_PUBLIC_SITE_URL": "https://typing.onuron.org",
+    "NEXT_PUBLIC_SUPABASE_URL": "https://lwuvumhusxppqamvsusv.supabase.co"
   }
 }

@@ -10,6 +10,14 @@ export const metadata: Metadata = {
   description:
     'হোম রো, কার, হসন্ত, ফলা, যুক্তাক্ষর — সব বিষয়ের বাংলা টাইপিং পাঠ এক জায়গায়।',
   alternates: { canonical: `${siteUrl}/learn` },
+  openGraph: {
+    title: 'বাংলা টাইপিং শেখার সব পাঠ — Learn Hub',
+    description: 'হোম রো, কার, হসন্ত, ফলা, যুক্তাক্ষর — সব বিষয়ের পাঠ এক জায়গায়।',
+    url: `${siteUrl}/learn`,
+    type: 'website',
+    locale: 'bn_BD',
+    siteName: 'বাংলা টাইপিং মাস্টার',
+  },
 };
 
 const topics = [

@@ -10,6 +10,14 @@ export const metadata: Metadata = {
   alternates: {
     canonical: `${siteUrl}/bijoy-typing-test`,
   },
+  openGraph: {
+    title: 'বিজয় টাইপিং টেস্ট — Bijoy বাংলা টাইপিং প্র্যাকটিস',
+    description: 'বিজয় কীবোর্ড লেআউটে বাংলা টাইপিং টেস্ট ও অনুশীলন করুন।',
+    url: `${siteUrl}/bijoy-typing-test`,
+    type: 'website',
+    locale: 'bn_BD',
+    siteName: 'বাংলা টাইপিং মাস্টার',
+  },
 };
 
 const bijoyHomeRow = [
