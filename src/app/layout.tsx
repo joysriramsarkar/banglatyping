@@ -5,6 +5,7 @@ import './globals.css';
 import { cn } from '@/lib/utils';
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
+import { WebAnalytics } from "@/components/analytics/WebAnalytics";
 
 // Subset Bengali UI font (Hind Siliguri woff2 in public/fonts).
 // next/font emits preload <link>s + font-display:swap automatically; the
@@ -191,6 +192,7 @@ export default function RootLayout({
           {children}
         </AuthProvider>
         <Toaster />
+        <WebAnalytics />
       </body>
     </html>
   );
