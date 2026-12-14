@@ -181,6 +181,26 @@ export default function TestResults({
 
   useEffect(() => {
     const saveResults = async () => {
+      // Guests: persist locally so their scores, weak characters and SRS
+      // review feed actually have data (synced to the account on login).
+      if (!user && !hasSavedResult.current) {
+        hasSavedResult.current = true;
+        try {
+          const { saveGuestSession } = await import("@/lib/guest-storage");
+          saveGuestSession({
+            lessonId: lessonId || "typing-test",
+            wpm,
+            accuracy,
+            errors,
+            timeElapsed,
+            erredCharacters: erredCharacters ?? [],
+          });
+        } catch (guestError) {
+          console.warn("Guest session save skipped:", guestError);
+          hasSavedResult.current = false;
+        }
+        return;
+      }
       if (user && !hasSavedResult.current) {
         hasSavedResult.current = true;
         try {

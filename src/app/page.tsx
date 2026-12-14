@@ -231,7 +231,7 @@ export default function Home() {
                 className="w-full sm:w-auto bg-primary text-primary-foreground font-bold gap-2 text-base px-8 shadow-md hover:shadow-lg"
                 asChild
               >
-                <Link href={user ? "/dashboard" : "/bangla-typing-course"}>
+                <Link href={user ? "/dashboard" : "/dashboard/practice/lesson-0-1"}>
                   <PlayCircle className="h-5 w-5" aria-hidden="true" />
                   {user ? "অনুশীলন ড্যাশবোর্ডে যান" : "বিনামূল্যে টাইপিং শিখুন"}
                 </Link>

@@ -15,6 +15,8 @@ import {
   AlertTriangle,
   Calendar,
   Keyboard,
+  Flame,
+  PlayCircle,
 } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -24,6 +26,13 @@ import { supabase } from "@/lib/db";
 import type { UserTypingStats, WeakCharacterView } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { generateDailyPlan, type DailyTrainingPlan } from "@/lib/learning/recommender";
+import { Progress } from "@/components/ui/progress";
+import {
+  getStoredCurriculumState,
+  calculateCurriculumProgress,
+} from "@/lib/curriculum/engine";
+import { getAllCurriculumLessons } from "@/lib/curriculum/curriculum-data";
+import type { UserCurriculumState } from "@/lib/curriculum/types";
 import { toBengaliNumber } from "@/lib/utils";
 import KeyboardHeatmap from "@/components/analytics/KeyboardHeatmap";
 import GraphemeMasteryGrid from "@/components/analytics/GraphemeMasteryGrid";
@@ -76,6 +85,24 @@ const StatCard = ({
   </Card>
 );
 
+/** Consecutive-day practice streak from local lesson attempts (guest-safe). */
+function computeStreakDays(state: UserCurriculumState): number {
+  const days = new Set<string>();
+  for (const progress of Object.values(state.completedLessons)) {
+    const d = new Date(progress.lastAttemptAt);
+    if (!Number.isNaN(d.getTime())) days.add(d.toDateString());
+  }
+  const cursor = new Date();
+  // Having not practiced yet today doesn't break yesterday's streak.
+  if (!days.has(cursor.toDateString())) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (days.has(cursor.toDateString())) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
 const quickActions = [
   { href: "/dashboard/lessons", icon: BookCheck, label: "পাঠক্রম (Levels 0–12)", description: "ধাপে ধাপে মাস্টার হন" },
   { href: "/dashboard/layouts", icon: Keyboard, label: "কীবোর্ড লেআউটসমূহ", description: "বাংলাওয়ার্ড, ক্ষিপ্র ও অন্যান্য" },
@@ -91,6 +118,16 @@ export default function DashboardPage() {
   const [weakChars, setWeakChars] = useState<WeakCharacterView[]>([]);
   const [dailyPlan, setDailyPlan] = useState<DailyTrainingPlan | null>(null);
   const [tier, setTier] = useState<PlanTier>("free");
+  // Local curriculum progress — available to guests too, unlike server stats.
+  const [curriculumState, setCurriculumState] = useState<UserCurriculumState | null>(null);
+
+  useEffect(() => {
+    try {
+      setCurriculumState(getStoredCurriculumState());
+    } catch {
+      setCurriculumState(null);
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -177,6 +214,16 @@ export default function DashboardPage() {
 
   const welcomeName = user?.user_metadata?.display_name || "শিক্ষার্থী";
 
+  const curriculumProgress = curriculumState
+    ? calculateCurriculumProgress(curriculumState)
+    : { completedCount: 0, totalCount: 0, percentage: 0, masteredCount: 0 };
+  const streakDays = curriculumState ? computeStreakDays(curriculumState) : 0;
+  const nextLesson = curriculumState
+    ? getAllCurriculumLessons().find(
+        (lesson) => !curriculumState.completedLessons[lesson.id]?.completed,
+      )
+    : undefined;
+
   return (
     <div className="space-y-8 pb-12 max-w-6xl mx-auto">
       {/* Welcome Banner */}
@@ -199,8 +246,70 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Today's 8-minute review (logged-in SRS + weak-char plan) */}
-      {user ? <TodaysReview weakChars={weakChars} /> : null}
+      {/* Continue card — works for guests from local progress, not just server stats */}
+      <Card className="border-primary/30 bg-gradient-to-br from-primary/10 via-card to-card shadow-xs">
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-extrabold font-headline">আজকের মিশন</h2>
+                {streakDays > 0 && (
+                  <Badge className="bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30 gap-1">
+                    <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                    {toBengaliNumber(streakDays)} দিনের ধারাবাহিকতা
+                  </Badge>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                সম্পন্ন পাঠ: {toBengaliNumber(curriculumProgress.completedCount)}/
+                {toBengaliNumber(curriculumProgress.totalCount)} ({toBengaliNumber(curriculumProgress.percentage)}%)
+                {" · "}মাস্টার্ড: {toBengaliNumber(curriculumProgress.masteredCount)}
+              </p>
+              <div className="max-w-md">
+                <Progress value={curriculumProgress.percentage} className="h-2.5" aria-label="পাঠক্রমের অগ্রগতি" />
+              </div>
+              {nextLesson ? (
+                <p className="text-sm">
+                  পরের পাঠ: <span className="font-bold">{nextLesson.title}</span>
+                </p>
+              ) : (
+                curriculumState && curriculumProgress.totalCount > 0 && (
+                  <p className="text-sm font-semibold text-green-600 dark:text-green-400">
+                    সব পাঠ সম্পন্ন! 🎉 এবার টাইপিং টেস্ট দিয়ে নিজের গতি যাচাই করুন।
+                  </p>
+                )
+              )}
+              {!user && curriculumProgress.completedCount > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  অগ্রগতি এই ব্রাউজারেই সংরক্ষিত আছে।{" "}
+                  <Link href="/signup" className="font-semibold text-primary underline underline-offset-2">
+                    অ্যাকাউন্ট খুললে
+                  </Link>{" "}
+                  ক্লাউডে সব ডিভাইসে সিঙ্ক হবে।
+                </p>
+              )}
+            </div>
+            {nextLesson ? (
+              <Button asChild size="lg" className="shrink-0 font-bold shadow-md">
+                <Link href={`/dashboard/practice/${nextLesson.id}`}>
+                  <PlayCircle className="h-5 w-5 mr-2" aria-hidden="true" />
+                  পাঠ শুরু করুন
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild size="lg" className="shrink-0 font-bold shadow-md">
+                <Link href="/dashboard/test">
+                  <Timer className="h-5 w-5 mr-2" aria-hidden="true" />
+                  টাইপিং টেস্ট দিন
+                </Link>
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Today's 8-minute review — guest-safe (derives weak chars locally) */}
+      <TodaysReview weakChars={weakChars} />
 
       {/* Primary Metrics Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -221,7 +330,7 @@ export default function DashboardPage() {
         <StatCard
           icon={BookCheck}
           title="সম্পন্ন পাঠ"
-          value={`${toBengaliNumber(stats?.lessonsCompleted || 0)}`}
+          value={`${toBengaliNumber(stats?.lessonsCompleted || curriculumProgress.completedCount || 0)}`}
           unit="পাঠ ও ড্রিল সম্পন্ন"
           loading={loadingStats}
         />

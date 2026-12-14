@@ -53,8 +53,8 @@ describe('Home Page Header and Auth State Responsiveness', () => {
     // Hero CTA
     const heroCta = screen.getByRole('link', { name: /বিনামূল্যে টাইপিং শিখুন/i });
     expect(heroCta).toBeInTheDocument();
-    // Guests are routed to the public course page, not the auth-gated dashboard.
-    expect(heroCta).toHaveAttribute('href', '/bangla-typing-course');
+    // Guests start typing immediately at Lesson 1 — no reading wall or login gate.
+    expect(heroCta).toHaveAttribute('href', '/dashboard/practice/lesson-0-1');
 
     // Footer
     const footerLogin = screen.getByRole('link', { name: 'লগইন ও অ্যাকাউন্ট' });

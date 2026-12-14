@@ -36,11 +36,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
 
         let active = true;
+        const syncGuestProgress = (userId: string) => {
+            // Upload any practice done as a guest before first login.
+            // Lazy import + warn-only: sync must never break auth.
+            void import('@/lib/guest-storage')
+                .then((m) => m.syncGuestSessionsToUser(userId))
+                .then((count) => {
+                    if (count > 0 && active) {
+                        console.info(`Synced ${count} guest session(s) to your account.`);
+                    }
+                })
+                .catch((err) => console.warn('Guest session sync skipped:', err));
+        };
         const getSession = async () => {
             try {
                 const { data: { session } } = await supabase.auth.getSession();
                 if (!active) return;
                 setUser(session?.user as AuthUser | null);
+                if (session?.user) syncGuestProgress(session.user.id);
             } catch (error) {
                 console.error('Failed to restore session:', error);
             } finally {
@@ -53,6 +66,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
             setUser(session?.user as AuthUser | null);
             setLoading(false);
+            if (session?.user) syncGuestProgress(session.user.id);
         });
 
         return () => {

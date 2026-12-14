@@ -18,6 +18,10 @@ import {
   ChevronLeft,
   XCircle,
   RotateCcw,
+  Volume2,
+  VolumeX,
+  Share2,
+  Medal,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,7 +30,11 @@ import type { CurriculumLesson } from "@/lib/curriculum/types";
 import { recordLessonCompletion, getStoredCurriculumState } from "@/lib/curriculum/engine";
 import { getNextCurriculumLesson } from "@/lib/curriculum/curriculum-data";
 import { SimplifiedKeyboard } from "@/components/common/VirtualKeyboard";
-import { findKeyInfoForChar, getKeyboardLayoutConfig } from "@/lib/keyboard-layouts";
+import {
+  findKeyInfoForChar,
+  getKeyboardLayoutConfig,
+  getActiveKeyboardLayout,
+} from "@/lib/keyboard-layouts";
 import { useAuth } from "@/hooks/use-auth";
 import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
@@ -72,7 +80,20 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
   const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
-  const { playClick, playError, playSuccess } = useTypingSound();
+  const { playClick, playError, playSuccess, soundEnabled, toggleSound } =
+    useTypingSound();
+
+  // The learner's chosen layout (onboarding picker / layouts page). Guidance,
+  // typing plan and the on-screen keyboard must follow THIS, not a hardcoded
+  // BanglaWord — otherwise Avro/Bijoy beginners are taught wrong key positions.
+  const [activeLayout, setActiveLayout] = useState<string>("banglaword");
+  useEffect(() => {
+    try {
+      setActiveLayout(getActiveKeyboardLayout());
+    } catch {
+      // storage unavailable — banglaword default stands
+    }
+  }, []);
 
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [sectionPassed, setSectionPassed] = useState(false);
@@ -215,17 +236,16 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
     return getUpcomingIndependentVowel(currentInput, currentTarget);
   }, [currentTarget, currentInput]);
 
-  // Resolve keyboard key position and finger guidance
+  // Resolve keyboard key position and finger guidance for the chosen layout
   const resolvedKeyInfo = useMemo(() => {
-    return findKeyInfoForChar(nextCharToType, undefined, upcomingVowel?.processLabel);
-  }, [nextCharToType, upcomingVowel]);
+    return findKeyInfoForChar(nextCharToType, activeLayout, upcomingVowel?.processLabel);
+  }, [nextCharToType, upcomingVowel, activeLayout]);
 
-  // Layout-aware typing plan + visual progress (PixelPerfect spec §12/§19).
-  // The lesson listens on the BanglaWord physical mapping, so the plan is
-  // resolved for that layout; the glyph itself never depends on it.
+  // Layout-aware typing plan + visual progress (PixelPerfect spec §12/§19),
+  // resolved for the learner's chosen layout; the glyph itself never depends on it.
   const typingPlan = useMemo(() => {
-    return getTypingPlan(currentTarget, "banglaword");
-  }, [currentTarget]);
+    return getTypingPlan(currentTarget, activeLayout);
+  }, [currentTarget, activeLayout]);
 
   const visualProgress = useMemo(() => {
     return deriveVisualProgress({
@@ -729,8 +749,13 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
       }
 
       // Fallback: If user types with English physical keyboard layout (QWERTY),
-      // map physical key from BanglaWord layout
-      const layout = getKeyboardLayoutConfig("banglaword");
+      // map the physical key through their chosen layout. Phonetic layouts
+      // (Avro/Khipro) compose via IME from Latin sequences, so positional
+      // mapping stays on BanglaWord there; direct layouts (Bijoy/Unijoy/
+      // Probhat/BanglaWord) map 1:1 by physical position.
+      const layout = getKeyboardLayoutConfig(
+        activeLayout === "avro" || activeLayout === "khipro" ? "banglaword" : activeLayout,
+      );
       const allKeys = [...layout.top, ...layout.home, ...layout.bottom];
       const keyEntry = allKeys.find((k) => k.keyCode === e.code);
       if (keyEntry) {
@@ -742,7 +767,7 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
         }
       }
     },
-    [handleCharInput, sectionPassed, sectionFailed, advanceSection, initSection, currentSectionIndex, nextCharToType]
+    [handleCharInput, sectionPassed, sectionFailed, advanceSection, initSection, currentSectionIndex, nextCharToType, activeLayout]
   );
 
   // Handle IME and direct text input
@@ -768,10 +793,28 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
     [handleCharInput]
   );
 
-  // Progress percentage across sections (count only genuinely passed sections)
+  // Progress percentage across sections: passed sections count fully, and
+  // the current section contributes its item-level progress so the bar moves
+  // during long drills instead of sitting still until the section passes.
+  const currentSectionItemProgress =
+    currentSection &&
+    !passedSectionIds.has(currentSection.id) &&
+    sectionItems.length > 0
+      ? Math.min(0.99, drillIndex / sectionItems.length)
+      : 0;
   const lessonProgressPercent = Math.round(
-    (passedSectionIds.size / lesson.sections.length) * 100
+    ((passedSectionIds.size + currentSectionItemProgress) / lesson.sections.length) * 100
   );
+
+  // Accuracy medal for the finished screen — honest tiers from real accuracy.
+  const medal =
+    displayAccuracy >= 98
+      ? { label: "স্বর্ণপদক", hint: "অসাধারণ নির্ভুলতা!", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40" }
+      : displayAccuracy >= 95
+        ? { label: "রূপার পদক", hint: "চমৎকার নির্ভুলতা!", className: "bg-slate-400/15 text-slate-600 dark:text-slate-300 border-slate-400/40" }
+        : displayAccuracy >= 90
+          ? { label: "ব্রোঞ্জ পদক", hint: "ভালো কাজ! আরেকটু হলেই রূপা।", className: "bg-orange-600/10 text-orange-700 dark:text-orange-400 border-orange-600/30" }
+          : { label: "চেষ্টা করেছেন", hint: "আরেকবার করলে নির্ভুলতা আরও বাড়বে!", className: "bg-primary/10 text-primary border-primary/30" };
 
   if (lessonFinished) {
     return (
@@ -807,6 +850,14 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
           </div>
         </div>
 
+        <div className="flex justify-center">
+          <div className={cn("inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-bold", medal.className)}>
+            <Medal className="h-4 w-4" aria-hidden="true" />
+            <span>{medal.label}</span>
+            <span className="font-semibold text-xs opacity-80">{medal.hint}</span>
+          </div>
+        </div>
+
         <div className="flex flex-col sm:flex-row gap-3 justify-center items-center pt-2">
           <Button
             onClick={() => restartLesson()}
@@ -815,6 +866,30 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
             className="w-full sm:w-auto gap-2 text-xs"
           >
             <RefreshCw className="h-3.5 w-3.5" /> পুনরায় পাঠটি করুন
+          </Button>
+
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto gap-2 text-xs"
+            onClick={async () => {
+              const lessonUrl = `https://typing.onuron.org/dashboard/practice/${lesson.id}`;
+              const text = `আমি বাংলা টাইপিং পাঠ "${lesson.title}" সম্পন্ন করলাম! গতি ${displayGpm} GPM · নির্ভুলতা ${displayAccuracy}% — আপনিও শুরু করুন: ${lessonUrl}`;
+              try {
+                const nav = navigator as Navigator & {
+                  share?: (data: { title: string; text: string; url: string }) => Promise<void>;
+                };
+                if (nav.share) {
+                  await nav.share({ title: "Bangla Typing Master", text, url: lessonUrl });
+                } else if (nav.clipboard) {
+                  await nav.clipboard.writeText(text);
+                  toast({ title: "কপি হয়েছে!", description: "শেয়ার করার বার্তা ক্লিপবোর্ডে কপি করা হয়েছে।" });
+                }
+              } catch {
+                // User dismissed the native share sheet — nothing to do.
+              }
+            }}
+          >
+            <Share2 className="h-3.5 w-3.5" /> ফল শেয়ার করুন
           </Button>
 
           {nextLesson ? (
@@ -949,6 +1024,25 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation();
+              toggleSound();
+            }}
+            className="h-7 text-xs text-muted-foreground hover:text-foreground px-2"
+            title={soundEnabled ? "কীবোর্ড সাউন্ড বন্ধ করুন" : "কীবোর্ড সাউন্ড চালু করুন"}
+            aria-label={soundEnabled ? "সাউন্ড বন্ধ করুন" : "সাউন্ড চালু করুন"}
+            aria-pressed={soundEnabled}
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-4 w-4" aria-hidden="true" />
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
               initSection(currentSectionIndex);
             }}
             className="h-7 text-xs text-muted-foreground hover:text-foreground px-2"
@@ -1035,7 +1129,7 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
               </div>
 
               {/* Virtual Keyboard Preview */}
-              <SimplifiedKeyboard showFingerGuide={false} />
+              <SimplifiedKeyboard layout={activeLayout} showFingerGuide={false} />
 
               <div className="flex justify-end pt-1">
                 <Button
@@ -1073,9 +1167,10 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
 
               {/* Show highlighted key for demo */}
               <SimplifiedKeyboard
-                highlightKeyCode={findKeyInfoForChar(currentSection.demonstration.target[0])?.keyCode}
-                needsShift={!!findKeyInfoForChar(currentSection.demonstration.target[0])?.needsShift}
-                resolvedKeyInfo={findKeyInfoForChar(currentSection.demonstration.target[0])}
+                layout={activeLayout}
+                highlightKeyCode={findKeyInfoForChar(currentSection.demonstration.target[0], activeLayout)?.keyCode}
+                needsShift={!!findKeyInfoForChar(currentSection.demonstration.target[0], activeLayout)?.needsShift}
+                resolvedKeyInfo={findKeyInfoForChar(currentSection.demonstration.target[0], activeLayout)}
               />
 
               <div className="flex justify-end pt-1">
@@ -1387,6 +1482,7 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
 
               {/* Live Virtual Keyboard with active target key */}
               <SimplifiedKeyboard
+                layout={activeLayout}
                 highlightKeyCode={resolvedKeyInfo?.keyCode}
                 needsShift={!!resolvedKeyInfo?.needsShift}
                 resolvedKeyInfo={resolvedKeyInfo}

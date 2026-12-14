@@ -29,6 +29,7 @@ import {
 import type { UserCurriculumState } from "@/lib/curriculum/types";
 import { rowCategories } from "@/lib/lessons";
 import { toBengaliNumber } from "@/lib/utils";
+import LayoutPicker from "@/components/onboarding/LayoutPicker";
 
 export default function LessonsPage() {
   const [curriculumState, setCurriculumState] = useState<UserCurriculumState | null>(null);
@@ -44,6 +45,9 @@ export default function LessonsPage() {
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto pb-12">
+      {/* One-time layout choice (self-hides once picked/dismissed) */}
+      <LayoutPicker />
+
       {/* Header & Overall Progress Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-background border p-6 md:p-8 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
