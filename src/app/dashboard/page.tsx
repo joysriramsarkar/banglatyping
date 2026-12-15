@@ -17,6 +17,7 @@ import {
   Keyboard,
   Flame,
   PlayCircle,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -108,6 +109,7 @@ const quickActions = [
   { href: "/dashboard/layouts", icon: Keyboard, label: "কীবোর্ড লেআউটসমূহ", description: "বাংলাওয়ার্ড, ক্ষিপ্র ও অন্যান্য" },
   { href: "/dashboard/test", icon: Timer, label: "টাইপিং টেস্ট ও পরীক্ষা", description: "গতি ও সনদ মূল্যায়ন" },
   { href: "/dashboard/practice/mistakes", icon: AlertTriangle, label: "ভুল সংশোধন হাব", description: "দুর্বলতা দূর করুন" },
+  { href: "/practice-hub", icon: Sparkles, label: "ডেইলি চ্যালেঞ্জ ও স্ট্রিক", description: "প্রতিদিনের মিশন ও পুরস্কার" },
   { href: "/game", icon: Gamepad2, label: "টাইপিং গেম", description: "মজা করে অনুশীলন" },
 ];
 

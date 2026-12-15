@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import TypingPractice from "@/components/typing-practice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -65,6 +65,16 @@ export default function TestPage() {
 
   const [activeMode, setActiveMode] = useState<"timed" | "length" | "exam" | "custom">("timed");
   const [selectedTime, setSelectedTime] = useState<number>(1); // In minutes
+
+  // Deep-link preset from landing pages, e.g. /dashboard/test?duration=1
+  useEffect(() => {
+    try {
+      const d = Number(new URLSearchParams(window.location.search).get("duration"));
+      if (TIME_OPTIONS.some((o) => o.val === d)) setSelectedTime(d);
+    } catch {
+      // no preset — defaults stand
+    }
+  }, []);
   const [selectedLength, setSelectedLength] = useState<number>(100);
   const [selectedParagraph, setSelectedParagraph] = useState<string>(THEMED_PASSAGES[0].text);
   const [customText, setCustomText] = useState<string>("");

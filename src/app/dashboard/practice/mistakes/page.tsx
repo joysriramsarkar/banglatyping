@@ -16,6 +16,7 @@ import {
   Play,
   RotateCcw,
 } from "lucide-react";
+import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useWeakCharacters } from "@/hooks/use-lessons";
 import {
@@ -24,11 +25,19 @@ import {
   type DrillContent,
 } from "@/lib/learning/recommender";
 import type { WeakCharacterView } from "@/lib/types";
-import { SimplifiedKeyboard } from "@/components/common/VirtualKeyboard";
+import {
+  SimplifiedKeyboard,
+  type KeyLayoutData,
+} from "@/components/common/VirtualKeyboard";
 import { cn, toBengaliNumber } from "@/lib/utils";
 import DifficultyFeedback from "@/components/typing/DifficultyFeedback";
 import { useToast } from "@/hooks/use-toast";
-import { findKeyInfoForChar, getKeyboardLayoutConfig } from "@/lib/keyboard-layouts";
+import {
+  findKeyInfoForChar,
+  getKeyboardLayoutConfig,
+  getActiveKeyboardLayout,
+} from "@/lib/keyboard-layouts";
+import { getGuestSessions, saveGuestSession } from "@/lib/guest-storage";
 import {
   normalizeBengaliString,
   composeBengaliKeystroke,
@@ -40,7 +49,9 @@ import {
 } from "@/lib/bengali-grapheme";
 import { apiFetch } from "@/lib/api-client";
 
-// Default fallback weak characters for new/guest users to try immediately
+// Starter practice set of commonly-hard conjuncts. Shown ONLY when the
+// learner has no real weak-character data yet, and labeled as a starter set
+// in the UI — never presented as the learner's own measured stats.
 const FALLBACK_WEAK_CHARS: WeakCharacterView[] = [
   { user_id: "demo", character: "ক্ষ", accuracy_rate: 64, error_count: 8, total_attempts: 22, strength_level: "Weak" },
   { user_id: "demo", character: "জ্ঞ", accuracy_rate: 68, error_count: 6, total_attempts: 19, strength_level: "Weak" },
@@ -55,12 +66,61 @@ export default function MistakesPracticePage() {
   const { toast } = useToast();
   const { weakChars: apiWeakChars } = useWeakCharacters(user?.id || null, 90);
 
-  const weakCharacters: WeakCharacterView[] = useMemo(() => {
-    if (apiWeakChars && apiWeakChars.length > 0) {
-      return apiWeakChars;
+  // Guest weak characters derived from locally saved guest sessions.
+  // accuracy_rate here is only a drill-banding signal (hidden in the UI for
+  // guest data); the honest, displayed figure is the raw error count.
+  const [guestWeakChars, setGuestWeakChars] = useState<WeakCharacterView[]>([]);
+  useEffect(() => {
+    try {
+      const counts = new Map<string, number>();
+      for (const s of getGuestSessions()) {
+        for (const e of s.erredCharacters ?? []) {
+          counts.set(e.char, (counts.get(e.char) ?? 0) + e.count);
+        }
+      }
+      const derived: WeakCharacterView[] = [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(([character, count]) => ({
+          user_id: "guest",
+          character,
+          accuracy_rate: count >= 8 ? 60 : count >= 5 ? 72 : count >= 3 ? 80 : 88,
+          error_count: count,
+          total_attempts: count,
+          strength_level: "Weak" as const,
+        }));
+      setGuestWeakChars(derived);
+    } catch {
+      setGuestWeakChars([]);
     }
+  }, [user]);
+
+  const dataSource: "server" | "guest" | "starter" =
+    apiWeakChars && apiWeakChars.length > 0
+      ? "server"
+      : guestWeakChars.length > 0
+        ? "guest"
+        : "starter";
+
+  const weakCharacters: WeakCharacterView[] = useMemo(() => {
+    if (apiWeakChars && apiWeakChars.length > 0) return apiWeakChars;
+    if (guestWeakChars.length > 0) return guestWeakChars;
     return FALLBACK_WEAK_CHARS;
-  }, [apiWeakChars]);
+  }, [apiWeakChars, guestWeakChars]);
+
+  // Chosen keyboard layout (finger guidance must match the learner's layout)
+  const [activeLayout, setActiveLayout] = useState<string>("banglaword");
+  useEffect(() => {
+    try {
+      setActiveLayout(getActiveKeyboardLayout());
+    } catch {
+      // default stands
+    }
+  }, []);
+
+  // Per-character errors during this drill, persisted on completion so the
+  // adaptive loop closes (previously hardcoded to []).
+  const drillErrorsRef = useRef<Map<string, number>>(new Map());
 
   const [selectedChars, setSelectedChars] = useState<string[]>([]);
   const [activeDrill, setActiveDrill] = useState<DrillContent | null>(null);
@@ -99,6 +159,7 @@ export default function MistakesPracticePage() {
     setCurrentInput("");
     setTotalKeystrokes(0);
     setErrorCount(0);
+    drillErrorsRef.current.clear();
     setStartTime(null);
     setEndTime(null);
     setIsDrillFinished(false);
@@ -118,10 +179,10 @@ export default function MistakesPracticePage() {
     return getUpcomingIndependentVowel(currentInput, targetText);
   }, [targetText, currentInput]);
 
-  // Resolve keyboard key position and finger guidance
+  // Resolve keyboard key position and finger guidance for the chosen layout
   const resolvedKeyInfo = useMemo(() => {
-    return findKeyInfoForChar(nextCharToType, undefined, upcomingVowel?.processLabel);
-  }, [nextCharToType, upcomingVowel]);
+    return findKeyInfoForChar(nextCharToType, activeLayout, upcomingVowel?.processLabel);
+  }, [nextCharToType, upcomingVowel, activeLayout]);
 
   // Live stats calculation
   const accuracy = useMemo(() => {
@@ -168,9 +229,13 @@ export default function MistakesPracticePage() {
             setEndTime(finalEndTime);
             setIsDrillFinished(true);
 
-            // Persist drill results to user_progress
+            // Persist drill results with the REAL per-character errors, so
+            // completing this drill actually improves the weak-char figures.
+            const timeSec = Math.max(1, Math.round((finalEndTime - (startTime || finalEndTime)) / 1000));
+            const erredCharacters = [...drillErrorsRef.current.entries()].map(
+              ([char, count]) => ({ char, count }),
+            );
             if (user) {
-              const timeSec = Math.max(1, Math.round((finalEndTime - (startTime || finalEndTime)) / 1000));
               apiFetch("/api/user-progress", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -181,9 +246,22 @@ export default function MistakesPracticePage() {
                   accuracy,
                   errors: errorCount,
                   timeElapsed: timeSec,
-                  erredCharacters: [],
+                  erredCharacters,
                 }),
               }).catch((err) => console.error("Failed to save weakness practice progress:", err));
+            } else {
+              try {
+                saveGuestSession({
+                  lessonId: "weakness-practice",
+                  wpm,
+                  accuracy,
+                  errors: errorCount,
+                  timeElapsed: timeSec,
+                  erredCharacters,
+                });
+              } catch {
+                // localStorage unavailable — drill result simply isn't stored
+              }
             }
 
             toast({
@@ -194,15 +272,35 @@ export default function MistakesPracticePage() {
         }
       } else {
         setErrorCount((prev) => prev + 1);
+        if (nextCharToType) {
+          drillErrorsRef.current.set(
+            nextCharToType,
+            (drillErrorsRef.current.get(nextCharToType) ?? 0) + 1,
+          );
+        }
       }
     },
-    [isDrillFinished, activeDrill, startTime, currentInput, targetText, itemIndex, accuracy, errorCount, wpm, user, toast]
+    [isDrillFinished, activeDrill, startTime, currentInput, targetText, itemIndex, accuracy, errorCount, wpm, user, toast, nextCharToType]
   );
 
   // Focus input automatically
   useEffect(() => {
     hiddenInputRef.current?.focus();
   }, [activeDrill, itemIndex, isDrillFinished]);
+
+  // Touch tapping on the on-screen keyboard
+  const handleKeyboardTap = (keyData: KeyLayoutData) => {
+    if (keyData.special === "shift") return;
+    const isTargetKey = resolvedKeyInfo?.keyCode === keyData.keyCode;
+    const char =
+      keyData.key === " "
+        ? " "
+        : isTargetKey && resolvedKeyInfo?.needsShift
+          ? (keyData.bnShift ?? keyData.bn)
+          : keyData.bn;
+    if (char) handleCharInput(char);
+    hiddenInputRef.current?.focus();
+  };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Backspace") {
@@ -258,8 +356,11 @@ export default function MistakesPracticePage() {
       return;
     }
 
-    // Physical keyboard (QWERTY) fallback using BanglaWord layout
-    const layout = getKeyboardLayoutConfig("banglaword");
+    // Physical keyboard (QWERTY) fallback through the chosen layout
+    // (phonetic layouts compose via IME, so positional fallback stays BanglaWord there)
+    const layout = getKeyboardLayoutConfig(
+      activeLayout === "avro" || activeLayout === "khipro" ? "banglaword" : activeLayout,
+    );
     const allKeys = [...layout.top, ...layout.home, ...layout.bottom];
     const keyEntry = allKeys.find((k) => k.keyCode === e.code);
     if (keyEntry) {
@@ -475,10 +576,12 @@ export default function MistakesPracticePage() {
 
             {/* Live Virtual Keyboard with active target key */}
             <SimplifiedKeyboard
+              layout={activeLayout}
               highlightKeyCode={resolvedKeyInfo?.keyCode}
               needsShift={!!resolvedKeyInfo?.needsShift}
               resolvedKeyInfo={resolvedKeyInfo}
               showFingerGuide={true}
+              onKeyTap={handleKeyboardTap}
             />
 
             {/* Status Footer */}
@@ -587,6 +690,25 @@ export default function MistakesPracticePage() {
         </CardHeader>
 
         <CardContent className="space-y-4">
+          {dataSource === "starter" && (
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-800 dark:text-amber-200">
+              <span className="font-bold">এখনো আপনার নিজের ভুলের ডাটা নেই।</span>{" "}
+              নিচের তালিকাটি সাধারণ কঠিন অক্ষরের একটি অনুশীলন সেট — পাঠ বা টেস্ট করলে
+              আপনার আসল দুর্বল অক্ষর এখানে জমবে।{" "}
+              <Link href="/dashboard/lessons" className="font-semibold underline underline-offset-2">পাঠক্রম শুরু করুন</Link>
+              {" · "}
+              <Link href="/dashboard/test" className="font-semibold underline underline-offset-2">টেস্ট দিন</Link>
+            </div>
+          )}
+          {dataSource === "guest" && (
+            <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 text-sm text-muted-foreground">
+              এই তালিকা আপনার ব্রাউজারে সংরক্ষিত অনুশীলন থেকে তৈরি।{" "}
+              <Link href="/signup" className="font-semibold text-primary underline underline-offset-2">
+                অ্যাকাউন্ট খুললে
+              </Link>{" "}
+              ক্লাউডে সিঙ্ক হবে।
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {weakCharacters.map((item) => {
               const isSelected = selectedChars.includes(item.character);
@@ -608,18 +730,37 @@ export default function MistakesPracticePage() {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm">
-                          নির্ভুলতা: {toBengaliNumber(item.accuracy_rate)}%
-                        </span>
-                        {isVeryWeak && (
-                          <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
-                            গুরুতর
+                        {dataSource === "starter" ? (
+                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                            সাধারণ অনুশীলন সেট
                           </Badge>
+                        ) : dataSource === "guest" ? (
+                          <span className="font-semibold text-sm">
+                            ভুল হয়েছে {toBengaliNumber(item.error_count)} বার
+                          </span>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-sm">
+                              নির্ভুলতা: {toBengaliNumber(item.accuracy_rate)}%
+                            </span>
+                            {isVeryWeak && (
+                              <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                                গুরুতর
+                              </Badge>
+                            )}
+                          </>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        ভুল হয়েছে {toBengaliNumber(item.error_count)} বার ({toBengaliNumber(item.total_attempts)} বারের মধ্যে)
-                      </p>
+                      {dataSource === "server" && (
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          ভুল হয়েছে {toBengaliNumber(item.error_count)} বার ({toBengaliNumber(item.total_attempts)} বারের মধ্যে)
+                        </p>
+                      )}
+                      {dataSource === "starter" && (
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          কঠিন যুক্তাক্ষর অনুশীলনের জন্য
+                        </p>
+                      )}
                     </div>
                   </div>
 

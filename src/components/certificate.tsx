@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useMemo } from "react";
+import { useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { Logo } from "./logo";
 import { Award, Download, ShieldCheck } from "lucide-react";
@@ -25,18 +25,10 @@ export default function Certificate({
   const certificateRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  // Generate a secure verification code if not provided.
-  // 8 uppercase hex chars from a CSPRNG: 32 bits of entropy.
-  const certId = useMemo(() => {
-    if (verificationId) return verificationId;
-    const bytes = new Uint8Array(4);
-    crypto.getRandomValues(bytes);
-    const hex = Array.from(bytes)
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("")
-      .toUpperCase();
-    return `BTP-${new Date().getFullYear()}-${hex}`;
-  }, [verificationId]);
+  // Verification ids are minted server-side by POST /api/certificates so
+  // /verify/<id> resolves to a real row. Never invent one client-side:
+  // an unissued id would print a verify link that 404s.
+  const certId = verificationId ?? "—";
 
   const certDate = date || new Date().toLocaleDateString('bn-BD', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -138,16 +130,23 @@ export default function Certificate({
       <div className="flex justify-between items-center pt-4 print:hidden">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-green-600" />
-          <span>যাচাইকরণ লিংক: </span>
-          <Link href={`/verify/${certId}`} className="text-primary underline font-mono">
-            /verify/{certId}
-          </Link>
+          {verificationId ? (
+            <>
+              <span>যাচাইকরণ লিংক: </span>
+              <Link href={`/verify/${certId}`} className="text-primary underline font-mono">
+                /verify/{certId}
+              </Link>
+            </>
+          ) : (
+            <span>এটি যাচাইযোগ্য কপি নয় — সার্ভার থেকে সনদ ইস্যু করে ডাউনলোড করুন</span>
+          )}
         </div>
 
         <Button
           id="print-button"
           onClick={handleDownload}
-          disabled={isGenerating}
+          disabled={isGenerating || !verificationId}
+          title={!verificationId ? "আগে সার্ভার থেকে সনদ ইস্যু করুন" : undefined}
           className="bg-yellow-600 hover:bg-yellow-700 text-white gap-2 font-bold shadow-sm"
         >
           <Download className="h-4 w-4" />

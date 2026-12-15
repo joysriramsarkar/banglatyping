@@ -95,11 +95,16 @@ export default function LearnPage() {
           যে বিষয়ে দুর্বল, সেখান থেকে শুরু করুন।
         </p>
         <Link
-          href="/bangla-typing-course"
+          href="/dashboard/practice/lesson-0-1"
           className="inline-block bg-teal-500 hover:bg-teal-400 text-white font-bold px-8 py-4 rounded-xl text-lg transition-all shadow-lg hover:scale-105"
         >
-          পূর্ণাঙ্গ কোর্স দেখুন →
+          প্রথম পাঠ এখনই শুরু করুন →
         </Link>
+        <p className="mt-3">
+          <Link href="/bangla-typing-course" className="text-teal-200 underline underline-offset-4 hover:text-white text-sm">
+            অথবা পুরো কোর্সের কাঠামো দেখুন
+          </Link>
+        </p>
       </section>
 
       <section className="max-w-5xl mx-auto px-4 pt-10 space-y-6">

@@ -17,7 +17,10 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { TypingStats, ExtendedTypingStats } from "@/lib/types";
-import { useEffect, useRef, useMemo } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
+import Link from "next/link";
+import { Input } from "@/components/ui/input";
+import { getActiveKeyboardLayout } from "@/lib/keyboard-layouts";
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -119,6 +122,52 @@ export default function TestResults({
   const { toast } = useToast();
   const actionButtonRef = useRef<HTMLButtonElement>(null);
   const hasSavedResult = useRef(false);
+  // Server-issued certificate state: the id only exists after POST /api/certificates.
+  const [issuedCert, setIssuedCert] = useState<{
+    verificationId: string;
+    recipientName: string;
+    issuedAt: string;
+  } | null>(null);
+  const [certName, setCertName] = useState("");
+  const [issuingCert, setIssuingCert] = useState(false);
+
+  const handleIssueCertificate = async () => {
+    const recipientName =
+      certName.trim() || user?.user_metadata?.display_name || "";
+    if (!recipientName) {
+      toast({ variant: "destructive", title: "নাম দিন", description: "সনদে ছাপানোর জন্য আপনার নাম লিখুন।" });
+      return;
+    }
+    setIssuingCert(true);
+    try {
+      const res = await apiFetch("/api/certificates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientName,
+          wpm: Math.round(wpm),
+          gpm: gpm !== undefined ? Math.round(gpm) : undefined,
+          accuracy: Math.round(accuracy),
+          layout: getActiveKeyboardLayout(),
+          timeElapsedMs: Math.round(timeElapsed * 1000),
+        }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload?.success) {
+        throw new Error(payload?.error || "সার্টিফিকেট তৈরি করা যায়নি");
+      }
+      setIssuedCert(payload.data);
+      toast({ title: "সনদ তৈরি হয়েছে!", description: `যাচাই নম্বর: ${payload.data.verificationId}` });
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "সনদ তৈরি হয়নি",
+        description: err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+      });
+    } finally {
+      setIssuingCert(false);
+    }
+  };
 
   const isSpeedPassed = wpm >= 25;
   const isAccuracyPassed = accuracy >= accuracyGoal;
@@ -373,11 +422,56 @@ export default function TestResults({
                     <DialogHeader className="sr-only">
                       <DialogTitle>সাফল্যের সনদপত্র</DialogTitle>
                     </DialogHeader>
-                    <Certificate
-                      name={user?.user_metadata?.display_name || "ব্যবহারকারী"}
-                      wpm={wpm}
-                      accuracy={accuracy}
-                    />
+                    {issuedCert ? (
+                      <Certificate
+                        name={issuedCert.recipientName}
+                        wpm={wpm}
+                        accuracy={accuracy}
+                        verificationId={issuedCert.verificationId}
+                        date={new Date(issuedCert.issuedAt).toLocaleDateString("bn-BD", {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      />
+                    ) : user ? (
+                      <div className="space-y-4 p-6">
+                        <div className="text-center space-y-1">
+                          <h3 className="text-xl font-extrabold font-headline">যাচাইযোগ্য সনদ তৈরি করুন</h3>
+                          <p className="text-sm text-muted-foreground">
+                            নাম দিলে সার্ভার একটি যাচাই নম্বরসহ আসল সনদ তৈরি করবে — নিয়োগকর্তা
+                            {" "}/verify/ লিংকে তা যাচাই করতে পারবেন।
+                          </p>
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto">
+                          <Input
+                            value={certName}
+                            onChange={(e) => setCertName(e.target.value)}
+                            placeholder={user.user_metadata?.display_name || "আপনার নাম লিখুন"}
+                            aria-label="সনদে ছাপানোর নাম"
+                            maxLength={80}
+                          />
+                          <Button
+                            onClick={handleIssueCertificate}
+                            disabled={issuingCert}
+                            className="bg-yellow-600 hover:bg-yellow-700 text-white font-bold shrink-0"
+                          >
+                            <Award className="h-4 w-4 mr-2" />
+                            {issuingCert ? "তৈরি হচ্ছে..." : "সনদ তৈরি করুন"}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-4 p-6 text-center">
+                        <p className="text-sm text-muted-foreground">
+                          যাচাইযোগ্য সনদ পেতে অ্যাকাউন্টে লগইন করুন — আপনার এই ফল ({toBengaliNumber(wpm)} WPM, {toBengaliNumber(accuracy)}%)
+                          সনদের মানদণ্ড পূরণ করেছে।
+                        </p>
+                        <Button asChild className="bg-yellow-600 hover:bg-yellow-700 text-white font-bold">
+                          <Link href="/login">লগইন করুন</Link>
+                        </Button>
+                      </div>
+                    )}
                   </DialogContent>
                 </Dialog>
               )}

@@ -23,6 +23,7 @@ import {
   LogIn,
   AlertTriangle,
   Keyboard,
+  Sparkles,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -116,6 +117,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     { href: "/dashboard/layouts", icon: Keyboard, label: "লেআউট" },
     { href: "/dashboard/practice/mistakes", icon: AlertTriangle, label: "ভুল সংশোধন" },
     { href: "/dashboard/test", icon: Timer, label: "টাইপিং টেস্ট" },
+    { href: "/practice-hub", icon: Sparkles, label: "ডেইলি চ্যালেঞ্জ" },
     { href: "/game", icon: Gamepad2, label: "টাইপিং গেম" },
     { href: "/dashboard/profile", icon: User, label: "প্রোফাইল" },
   ];

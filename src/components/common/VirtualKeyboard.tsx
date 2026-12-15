@@ -43,12 +43,14 @@ const KeyCapPropsAreEqual = (
     isHighlighted: boolean;
     needsShift: boolean;
     isShiftHighlighted: boolean;
+    onTap?: unknown;
   },
   next: {
     data: KeyLayoutData;
     isHighlighted: boolean;
     needsShift: boolean;
     isShiftHighlighted: boolean;
+    onTap?: unknown;
   }
 ): boolean => {
   return (
@@ -56,7 +58,10 @@ const KeyCapPropsAreEqual = (
     prev.data.keyCode === next.data.keyCode &&
     prev.isHighlighted === next.isHighlighted &&
     prev.needsShift === next.needsShift &&
-    prev.isShiftHighlighted === next.isShiftHighlighted
+    prev.isShiftHighlighted === next.isShiftHighlighted &&
+    // Presence only: inline tap handlers change identity every render, and
+    // re-rendering on identity alone would defeat the memo for no benefit.
+    Boolean(prev.onTap) === Boolean(next.onTap)
   );
 };
 
@@ -65,14 +70,31 @@ const Key = React.memo(({
   isHighlighted,
   needsShift,
   isShiftHighlighted,
+  onTap,
 }: {
   data: KeyLayoutData;
   isHighlighted: boolean;
   needsShift: boolean;
   isShiftHighlighted: boolean;
+  onTap?: (data: KeyLayoutData) => void;
 }) => {
   const { key, bn, bnShift, bnExtra, bnShiftExtra, width, align, special, fingerPosition } = data;
   const isShiftKey = special === "shift";
+
+  // Touch/mouse support: when the parent wires onTap, keys become tappable
+  // buttons that emit their character (used on touch devices without a
+  // physical Bengali keyboard). Pointer-only by design — keyboard users
+  // type on their real keyboard and must not gain 40 extra tab stops.
+  const tapProps = onTap
+    ? {
+        role: "button" as const,
+        "aria-label": bn ? `${bn} কী` : key === " " ? "স্পেসবার" : key,
+        onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+          e.preventDefault();
+          onTap(data);
+        },
+      }
+    : {};
 
   if (isShiftKey) {
     return (
@@ -86,6 +108,7 @@ const Key = React.memo(({
             ? "bg-amber-500 text-white border-amber-600 ring-4 ring-amber-400 ring-offset-1 animate-pulse font-black shadow-lg z-20"
             : "bg-secondary/70 text-muted-foreground border-border"
         )}
+        {...tapProps}
       >
         <span>Shift ⇧</span>
       </div>
@@ -102,6 +125,7 @@ const Key = React.memo(({
             ? "bg-primary text-primary-foreground border-primary ring-4 ring-primary/40 ring-offset-2 font-bold shadow-lg z-20 animate-pulse"
             : "bg-secondary/60 text-muted-foreground border-border hover:bg-secondary"
         )}
+        {...tapProps}
       >
         <span>স্পেসবার (Spacebar)</span>
       </div>
@@ -110,8 +134,9 @@ const Key = React.memo(({
 
   const baseKeyClasses = cn(
     "relative flex flex-col items-center justify-center h-11 sm:h-12 md:h-13 lg:h-14 rounded-xl border font-hind transition-all select-none shadow-xs shrink-0",
-    width || "w-9 sm:w-10 md:w-11 lg:w-12 xl:w-13",
+    width || "w-10 sm:w-11 md:w-12 lg:w-13 xl:w-14",
     fingerPosition && FINGER_COLORS[fingerPosition],
+    onTap && "cursor-pointer active:scale-95",
     isHighlighted
       ? "bg-primary text-primary-foreground border-primary ring-4 ring-primary/40 ring-offset-2 scale-105 font-bold shadow-xl z-20 duration-150"
       : "hover:bg-secondary/90 border-border/80 text-foreground"
@@ -120,7 +145,7 @@ const Key = React.memo(({
   const hasFourChars = bn && bnShift && bnExtra && bnShiftExtra;
   if (hasFourChars) {
     return (
-      <div className={cn(baseKeyClasses, "grid grid-cols-2 grid-rows-2 p-1 text-center")}>
+      <div className={cn(baseKeyClasses, "grid grid-cols-2 grid-rows-2 p-1 text-center")} {...tapProps}>
         <span className="text-[9px] sm:text-[10px] text-muted-foreground self-start justify-self-start">{bnShiftExtra}</span>
         <span className="text-[9px] sm:text-[10px] text-muted-foreground self-start justify-self-end">{bnExtra}</span>
         <span className={cn("text-xs sm:text-sm font-bold self-end justify-self-start", isHighlighted && needsShift && "text-white font-black text-sm sm:text-base")}>
@@ -134,7 +159,7 @@ const Key = React.memo(({
   }
 
   return (
-    <div className={baseKeyClasses}>
+    <div className={baseKeyClasses} {...tapProps}>
       <span
         className={cn(
           "text-[10px] sm:text-xs leading-none",
@@ -175,6 +200,8 @@ interface SimplifiedKeyboardProps {
   showFingerGuide?: boolean;
   layout?: string;
   className?: string;
+  /** When wired, keys become tappable and emit their layout key on tap. */
+  onKeyTap?: (key: KeyLayoutData) => void;
 }
 
 export const SimplifiedKeyboard = React.memo(function SimplifiedKeyboard({
@@ -184,6 +211,7 @@ export const SimplifiedKeyboard = React.memo(function SimplifiedKeyboard({
   showFingerGuide = true,
   layout,
   className,
+  onKeyTap,
 }: SimplifiedKeyboardProps) {
   const layoutConfig = getKeyboardLayoutConfig(layout);
   const rows = {
@@ -242,7 +270,7 @@ export const SimplifiedKeyboard = React.memo(function SimplifiedKeyboard({
       {/* Keyboard Grid */}
       <div
         className="space-y-1.5 overflow-x-auto px-1 sm:px-2 pb-1 max-w-full"
-        role="img"
+        role={onKeyTap ? "group" : "img"}
         aria-label={`বাংলা কীবোর্ড লেআউট${activeFingerLabel ? ` — সক্রিয় আঙুল: ${activeFingerLabel}` : ''}`}
       >
         {/* Top Row */}
@@ -256,6 +284,7 @@ export const SimplifiedKeyboard = React.memo(function SimplifiedKeyboard({
                 isHighlighted={isHighlighted}
                 needsShift={isShiftNeeded}
                 isShiftHighlighted={false}
+                onTap={onKeyTap}
               />
             );
           })}
@@ -272,6 +301,7 @@ export const SimplifiedKeyboard = React.memo(function SimplifiedKeyboard({
                 isHighlighted={isHighlighted}
                 needsShift={isShiftNeeded}
                 isShiftHighlighted={false}
+                onTap={onKeyTap}
               />
             );
           })}
@@ -289,6 +319,7 @@ export const SimplifiedKeyboard = React.memo(function SimplifiedKeyboard({
                 isHighlighted={isHighlighted}
                 needsShift={isShiftNeeded}
                 isShiftHighlighted={isShiftKey && isShiftNeeded}
+                onTap={onKeyTap}
               />
             );
           })}
@@ -308,6 +339,7 @@ export const SimplifiedKeyboard = React.memo(function SimplifiedKeyboard({
                 isHighlighted={isSpaceHighlighted}
                 needsShift={isShiftNeeded}
                 isShiftHighlighted={false}
+                onTap={onKeyTap}
               />
             );
           })}

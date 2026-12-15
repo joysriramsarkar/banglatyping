@@ -22,6 +22,8 @@ import {
   VolumeX,
   Share2,
   Medal,
+  Pause,
+  Play,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,7 +31,10 @@ import { cn, toBengaliNumber } from "@/lib/utils";
 import type { CurriculumLesson } from "@/lib/curriculum/types";
 import { recordLessonCompletion, getStoredCurriculumState } from "@/lib/curriculum/engine";
 import { getNextCurriculumLesson } from "@/lib/curriculum/curriculum-data";
-import { SimplifiedKeyboard } from "@/components/common/VirtualKeyboard";
+import {
+  SimplifiedKeyboard,
+  type KeyLayoutData,
+} from "@/components/common/VirtualKeyboard";
 import {
   findKeyInfoForChar,
   getKeyboardLayoutConfig,
@@ -103,6 +108,15 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
   // (not by index) so going back to an earlier section never erases progress,
   // and so a lesson can only be completed once every section was passed.
   const [passedSectionIds, setPassedSectionIds] = useState<Set<string>>(() => new Set());
+
+  // Explicit pause (button/Escape), distinct from inactivity auto-pause.
+  const [manualPaused, setManualPaused] = useState(false);
+  // Remedial retry set after a failed section: only the items the learner
+  // got wrong, instead of restarting the whole section from item 1.
+  const [remedialItems, setRemedialItems] = useState<string[] | null>(null);
+  const errorItemIndicesRef = useRef<Set<number>>(new Set());
+  const restoredProgressRef = useRef(false);
+  const passedSectionsStorageKey = `bt-passed-sections-${lesson.id}`;
 
   // Next curriculum lesson resolution
   const nextLesson = useMemo(() => getNextCurriculumLesson(lesson.id), [lesson.id]);
@@ -200,13 +214,16 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
   }, [startTime, endTime, sectionPassed, sectionFailed]);
 
   // List of items to type in this section (with regular spacebar practice interspersed)
-  const sectionItems = useMemo(() => {
+  const baseSectionItems = useMemo(() => {
     if (!currentSection) return [];
     if (currentSection.items && currentSection.items.length > 0) {
       return ensureSpacedDrillItems(currentSection.items);
     }
     return [];
   }, [currentSection]);
+
+  // In remedial retry mode the learner only re-types items they got wrong.
+  const sectionItems = remedialItems ?? baseSectionItems;
 
   const currentTarget = sectionItems[drillIndex] || "";
 
@@ -295,6 +312,9 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
     setSectionResultStats(null);
     setSectionPassed(false);
     setSectionFailed(false);
+    setManualPaused(false);
+    setRemedialItems(null);
+    errorItemIndicesRef.current.clear();
     if (hiddenInputRef.current) {
       hiddenInputRef.current.value = "";
     }
@@ -305,6 +325,79 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
       }
     }, 30);
   }, []);
+
+  // Explicit pause/resume. Pausing flushes active time so the break never
+  // counts toward speed; resuming resets the inactivity clock.
+  const togglePause = useCallback(() => {
+    if (manualPaused) {
+      setManualPaused(false);
+      isPausedRef.current = false;
+      setIsTypingPaused(false);
+      lastActiveTimestampRef.current = Date.now();
+    } else {
+      if (lastActiveTimestampRef.current > 0) {
+        activeTimeMsRef.current += Date.now() - lastActiveTimestampRef.current;
+        setActiveElapsedMs(activeTimeMsRef.current);
+      }
+      lastActiveTimestampRef.current = 0;
+      isPausedRef.current = true;
+      setIsTypingPaused(true);
+      setManualPaused(true);
+      if (inactivityTimeoutRef.current) clearTimeout(inactivityTimeoutRef.current);
+    }
+    focusHiddenInput();
+  }, [manualPaused, focusHiddenInput]);
+
+  // Soft-fail retry: re-type only the items with errors (fallback: last 5).
+  // Passing the remedial set passes the section — the learner demonstrated
+  // the weak items correctly instead of redoing the whole section.
+  const startRemedialRetry = useCallback(() => {
+    const baseItems =
+      currentSection?.items && currentSection.items.length > 0
+        ? ensureSpacedDrillItems(currentSection.items)
+        : [];
+    const errorIndices = [...errorItemIndicesRef.current].sort((a, b) => a - b);
+    const uniqueItems = [
+      ...new Set(
+        errorIndices
+          .map((i) => baseItems[i])
+          .filter((v): v is string => typeof v === "string" && v.length > 0),
+      ),
+    ];
+    const items = uniqueItems.length > 0 ? uniqueItems : baseItems.slice(-5);
+    if (items.length === 0) {
+      initSection(currentSectionIndex);
+      return;
+    }
+    errorItemIndicesRef.current.clear();
+    setRemedialItems(items);
+    setDrillIndex(0);
+    setCurrentInput("");
+    setTotalAttempts(0);
+    setErrorsCount(0);
+    setLastWrongChar(null);
+    setStartTime(null);
+    setEndTime(null);
+    setNow(Date.now());
+    activeTimeMsRef.current = 0;
+    lastActiveTimestampRef.current = 0;
+    isPausedRef.current = false;
+    setActiveElapsedMs(0);
+    setIsTypingPaused(false);
+    setManualPaused(false);
+    itemKeysRef.current = 0;
+    setItemKeys(0);
+    if (inactivityTimeoutRef.current) clearTimeout(inactivityTimeoutRef.current);
+    setSectionResultStats(null);
+    setSectionPassed(false);
+    setSectionFailed(false);
+    if (hiddenInputRef.current) hiddenInputRef.current.value = "";
+    toast({
+      title: "ভুলগুলো আবার অনুশীলন করুন",
+      description: `মাত্র ${toBengaliNumber(items.length)}টি আইটেম — এগুলো পার করলেই ধাপটি পাস হবে।`,
+    });
+    setTimeout(() => focusHiddenInput(), 30);
+  }, [currentSection, currentSectionIndex, initSection, focusHiddenInput, toast]);
 
   // A section can only be opened when every preceding section has been passed.
   const canOpenSection = useCallback(
@@ -331,6 +424,45 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
     setLessonFinished(false);
     initSection(0);
   }, [initSection]);
+
+  // Restore passed sections from a previous visit (mid-lesson quit/refresh
+  // must not lose completed sections). Runs once on mount.
+  useEffect(() => {
+    if (restoredProgressRef.current) return;
+    restoredProgressRef.current = true;
+    try {
+      const raw = localStorage.getItem(passedSectionsStorageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { passedIds?: unknown };
+      const valid = (Array.isArray(parsed.passedIds) ? parsed.passedIds : []).filter(
+        (id): id is string =>
+          typeof id === "string" && lesson.sections.some((s) => s.id === id),
+      );
+      if (valid.length > 0) {
+        setPassedSectionIds(new Set(valid));
+        const firstUnpassed = lesson.sections.findIndex((s) => !valid.includes(s.id));
+        if (firstUnpassed > 0) initSection(firstUnpassed);
+      }
+    } catch {
+      // storage unavailable or corrupt — start fresh
+    }
+  }, [lesson.id, lesson.sections, initSection, passedSectionsStorageKey]);
+
+  // Persist passed sections as they change (after the one-time restore).
+  useEffect(() => {
+    if (!restoredProgressRef.current) return;
+    try {
+      localStorage.setItem(
+        passedSectionsStorageKey,
+        JSON.stringify({
+          passedIds: [...passedSectionIds],
+          savedAt: new Date().toISOString(),
+        }),
+      );
+    } catch {
+      // storage full/unavailable — progress still tracked in memory
+    }
+  }, [passedSectionIds, passedSectionsStorageKey]);
 
   // Calculate live stats
   const accuracy = useMemo(
@@ -490,19 +622,27 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
         if (sectionPassed) {
           advanceSection();
         } else if (sectionFailed) {
-          initSection(currentSectionIndex);
+          startRemedialRetry();
         }
       }
     };
 
     window.addEventListener("keydown", handleSectionEnter);
     return () => window.removeEventListener("keydown", handleSectionEnter);
-  }, [lessonFinished, sectionPassed, sectionFailed, advanceSection, initSection, currentSectionIndex]);
+  }, [lessonFinished, sectionPassed, sectionFailed, advanceSection, initSection, currentSectionIndex, startRemedialRetry]);
 
   // Handle typing input
   const handleCharInput = useCallback(
     (char: string) => {
       if (lessonFinished) return;
+
+      // First keypress while manually paused resumes (not counted as attempt)
+      if (manualPaused) {
+        setManualPaused(false);
+        isPausedRef.current = false;
+        setIsTypingPaused(false);
+        lastActiveTimestampRef.current = Date.now();
+      }
 
       // If already passed and user presses enter/space, advance
       if (sectionPassed) {
@@ -510,9 +650,9 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
         return;
       }
 
-      // If failed and user presses key, restart
+      // After a fail, stray keypresses must NOT wipe the attempt — the
+      // learner retries via the banner buttons (or Enter for remedial retry).
       if (sectionFailed) {
-        initSection(currentSectionIndex);
         return;
       }
 
@@ -618,15 +758,17 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
               toast({
                 variant: "destructive",
                 title: "পুনরায় চেষ্টা করুন",
-                description: `এই ধাপে উত্তীর্ণ হতে সর্বনিম্ন ${toBengaliNumber(requiredAcc)}% নির্ভুলতা প্রয়োজন (অর্জিত: ${toBengaliNumber(currentAcc)}%)।`,
+                description: `এই ধাপে উত্তীর্ণ হতে সর্বনিম্ন ${toBengaliNumber(requiredAcc)}% নির্ভুলতা প্রয়োজন (অর্জিত: ${toBengaliNumber(currentAcc)}%)। নিচের বাটনে শুধু ভুল আইটেমগুলো আবার করুন।`,
               });
             }
           }
         }
       } else {
-        // Error
+        // Error — remember WHICH item, so a failed section can offer a
+        // remedial retry over only the missed items instead of a full redo.
         playError();
         setLastWrongChar(char);
+        errorItemIndicesRef.current.add(drillIndex);
         setErrorsCount((prev) => prev + 1);
       }
     },
@@ -649,7 +791,27 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
       playError,
       playSuccess,
       toast,
+      manualPaused,
     ]
+  );
+
+  // Touch tapping on the on-screen keyboard (no physical Bengali keyboard).
+  // Tapping the highlighted key emits its Shift variant when Shift is needed;
+  // any other key emits its base glyph and is judged like a wrong press.
+  const handleKeyboardTap = useCallback(
+    (keyData: KeyLayoutData) => {
+      if (keyData.special === "shift") return;
+      const isTargetKey = resolvedKeyInfo?.keyCode === keyData.keyCode;
+      const char =
+        keyData.key === " "
+          ? " "
+          : isTargetKey && resolvedKeyInfo?.needsShift
+            ? (keyData.bnShift ?? keyData.bn)
+            : keyData.bn;
+      if (char) handleCharInput(char);
+      focusHiddenInput();
+    },
+    [handleCharInput, resolvedKeyInfo, focusHiddenInput],
   );
 
   const onKeyDown = useCallback(
@@ -662,15 +824,17 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
           return;
         }
         if (sectionFailed) {
-          initSection(currentSectionIndex);
+          startRemedialRetry();
           return;
         }
         return;
       }
 
+      // Escape toggles pause — it must never silently wipe the attempt.
+      // (Use the Reset button for a deliberate restart.)
       if (e.key === "Escape") {
         e.preventDefault();
-        initSection(currentSectionIndex);
+        togglePause();
         return;
       }
 
@@ -767,7 +931,7 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
         }
       }
     },
-    [handleCharInput, sectionPassed, sectionFailed, advanceSection, initSection, currentSectionIndex, nextCharToType, activeLayout]
+    [handleCharInput, sectionPassed, sectionFailed, advanceSection, initSection, currentSectionIndex, nextCharToType, activeLayout, togglePause, startRemedialRetry]
   );
 
   // Handle IME and direct text input
@@ -937,7 +1101,10 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
   return (
     <div
       className="w-full max-w-6xl 2xl:max-w-7xl mx-auto space-y-3 sm:space-y-4"
-      onClick={focusHiddenInput}
+      onClick={() => {
+        if (manualPaused) togglePause();
+        focusHiddenInput();
+      }}
     >
       {/* Hidden input for keystroke capture */}
       <input
@@ -1018,6 +1185,25 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            size="sm"
+            variant="ghost"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
+              togglePause();
+            }}
+            className="h-7 text-xs text-muted-foreground hover:text-foreground px-2"
+            title={manualPaused ? "আবার শুরু করুন (Esc)" : "বিরতি দিন (Esc)"}
+            aria-label={manualPaused ? "আবার শুরু করুন" : "বিরতি দিন"}
+            aria-pressed={manualPaused}
+          >
+            {manualPaused ? (
+              <Play className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Pause className="h-4 w-4" aria-hidden="true" />
+            )}
+          </Button>
           <Button
             size="sm"
             variant="ghost"
@@ -1192,6 +1378,16 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
           {/* INTERACTIVE TYPING SECTIONS (Guided / Isolated / Pattern / Word / Mastery) */}
           {currentSection?.type !== "explanation" && currentSection?.type !== "demonstration" && (
             <div className="space-y-4">
+              {manualPaused && (
+                <div
+                  role="status"
+                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-sm font-semibold"
+                >
+                  <Pause className="h-4 w-4" aria-hidden="true" />
+                  বিরতি দেওয়া হয়েছে — আবার শুরু করতে প্লে বাটন, Esc, অথবা যেকোনো কী চাপুন
+                </div>
+              )}
+
               {/* Target Character / Word Display Box - Prominent, Large, High Contrast */}
               <div
                 className={cn(
@@ -1439,17 +1635,31 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
                     </div>
                   </div>
 
-                  <Button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      initSection(currentSectionIndex);
-                    }}
-                    className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm gap-1.5 shrink-0 h-8"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" /> পুনরায় চেষ্টা করুন (Enter চাপুন)
-                  </Button>
+                  <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        startRemedialRetry();
+                      }}
+                      className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm gap-1.5 h-8"
+                    >
+                      <Target className="h-3.5 w-3.5" /> শুধু ভুলগুলো আবার করুন (Enter)
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        initSection(currentSectionIndex);
+                      }}
+                      className="font-bold text-xs sm:text-sm gap-1.5 h-8"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> পুরো ধাপ আবার
+                    </Button>
+                  </div>
                 </div>
               )}
 
@@ -1487,6 +1697,7 @@ export default function LessonPlayer({ lesson, onComplete }: LessonPlayerProps) 
                 needsShift={!!resolvedKeyInfo?.needsShift}
                 resolvedKeyInfo={resolvedKeyInfo}
                 showFingerGuide={true}
+                onKeyTap={handleKeyboardTap}
               />
 
               {/* Status footer bar */}

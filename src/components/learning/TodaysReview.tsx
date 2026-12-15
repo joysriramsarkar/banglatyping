@@ -19,6 +19,8 @@ import { getDueReviews, loadLocalSrsStates } from '@/lib/learning/skill-sync';
 import { getGuestSessions } from '@/lib/guest-storage';
 import { getActiveKeyboardLayout } from '@/lib/keyboard-layouts';
 import { getLayoutBest } from '@/lib/learning/layout-best';
+import { getStoredCurriculumState } from '@/lib/curriculum/engine';
+import { getAllCurriculumLessons } from '@/lib/curriculum/curriculum-data';
 import { toBengaliNumber } from '@/lib/utils';
 
 export interface TodaysReviewProps {
@@ -97,6 +99,21 @@ export default function TodaysReview({ weakChars, dueReviews, layout }: TodaysRe
   const [guestWeak, setGuestWeak] = useState<GuestWeak[]>([]);
   const [due, setDue] = useState<SRSCard[]>(dueReviews ?? []);
   const [activeLayout, setActiveLayout] = useState(layout ?? 'banglaword');
+  // "New material" points at the learner's actual next incomplete lesson,
+  // not a fixed SEO article.
+  const [nextLessonHref, setNextLessonHref] = useState('/learn/home-row');
+
+  useEffect(() => {
+    try {
+      const state = getStoredCurriculumState();
+      const next = getAllCurriculumLessons().find(
+        (l) => !state.completedLessons[l.id]?.completed,
+      );
+      if (next) setNextLessonHref(`/dashboard/practice/${next.id}`);
+    } catch {
+      // keep the home-row fallback
+    }
+  }, []);
 
   useEffect(() => {
     if (!weakChars || weakChars.length === 0) {
@@ -154,7 +171,7 @@ export default function TodaysReview({ weakChars, dueReviews, layout }: TodaysRe
           emoji="✨"
           title="নতুন"
           desc="আজকের নতুন দক্ষতা — ছোট ধাপে নতুন অক্ষর শিখুন, ৩ মিনিটেই শেষ।"
-          href="/learn/home-row"
+          href={nextLessonHref}
           cta="নতুন পাঠ শুরু"
           chips={[]}
         />

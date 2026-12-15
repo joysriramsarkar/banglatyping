@@ -64,10 +64,10 @@ export default function BanglaTypingTestPage() {
             WPM (Words Per Minute), GPM (Graphemes Per Minute) ও নির্ভুলতা (Accuracy) একসাথে দেখুন।
           </p>
           <Link
-            href="/dashboard/test"
+            href="/dashboard/test?duration=1"
             className="inline-block bg-blue-500 hover:bg-blue-400 text-white font-bold px-8 py-4 rounded-xl text-lg transition-all shadow-lg hover:shadow-blue-500/30 hover:scale-105"
           >
-            এখনই টেস্ট শুরু করুন →
+            এখনই ১ মিনিটের টেস্ট শুরু করুন →
           </Link>
         </section>
 
@@ -209,10 +209,10 @@ export default function BanglaTypingTestPage() {
           <h2 className="text-3xl font-bold mb-4">আজই আপনার টাইপিং গতি পরিমাপ করুন</h2>
           <p className="text-slate-300 mb-8">বিনামূল্যে, নিবন্ধন ছাড়াই শুরু করা যায়।</p>
           <Link
-            href="/dashboard/test"
+            href="/dashboard/test?duration=1"
             className="inline-block bg-blue-500 hover:bg-blue-400 text-white font-bold px-10 py-4 rounded-xl text-lg transition-all shadow-lg hover:shadow-blue-500/30 hover:scale-105"
           >
-            টাইপিং টেস্ট শুরু করুন →
+            ১ মিনিটের টেস্ট শুরু করুন →
           </Link>
         </section>
       </main>
